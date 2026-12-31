@@ -14,7 +14,7 @@ exec python3 "$0" "$@"
 # usado por `flock $HOME/.cache/vps-heavy.lock` (só Linux), então os dois jeitos convivem.
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
-import calendar, datetime, fcntl, functools, glob, hashlib, io, itertools, json, math, os, re, shlex, shutil, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+import calendar, contextlib, datetime, fcntl, functools, glob, hashlib, io, itertools, json, math, os, re, shlex, shutil, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
 from pathlib import Path
 
 HOME = os.path.expanduser("~")
@@ -4046,10 +4046,24 @@ with open(os.path.join(root, "LEIA-ME.txt"), "w") as f:  # faxina de disco já a
     f.write("Cache da fila vps-heavy (espelhos para rodar testes aqui). Não apague à mão: cada envio remove os velhos sozinho (macMirrorDays, macMirrorKeep e macMirrorMaxGB, no painel).\n")
 sibs = [os.path.join(root, os.path.dirname(q["key"]), x, q["name"]) for x in sorted(os.listdir(os.path.dirname(home)))]  # os outros espelhos deste repositório
 sibs = [x for x in sibs if x != mirror and os.path.isdir(os.path.join(x, ".git"))]
-tmp, net = tempfile.mkdtemp(dir=home), {}
+tmp, net = os.path.join(home, q["tmp"]), {}; os.mkdir(tmp, 0o700)
+class Parts:  # o pacote que chega por várias conexões, cada uma no arquivo dela: lê na ordem, enquanto chegam
+    n, f, left = -1, None, 0
+    def read(self, size):
+        while not self.left:
+            if self.f: self.f.close(); os.remove(self.f.name)
+            self.n += 1; self.f = None
+            if self.n == len(q["parts"]): return b""
+            self.left = q["parts"][self.n]
+        while True:  # sem prazo aqui: o watch corta
+            try: self.f = self.f or open(os.path.join(tmp, f"part{self.n}"), "rb", buffering=0)
+            except FileNotFoundError: pass
+            b = self.f.read(min(size, self.left)) if self.f else b""
+            if b: self.left -= len(b); return b
+            time.sleep(0.05)
 try:
     t0 = time.time()
-    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t: t.extractall(tmp)
+    with tarfile.open(fileobj=Parts() if q["parts"] else sys.stdin.buffer, mode="r|") as t: t.extractall(tmp)
     net["getS"] = round(time.time() - t0, 2)
     if not os.path.isdir(os.path.join(mirror, ".git")):
         shutil.rmtree(mirror, ignore_errors=True)
@@ -5418,25 +5432,64 @@ def send_opts(alias, allowed="/proc/sys/net/ipv4/tcp_allowed_congestion_control"
     except (OSError, subprocess.SubprocessError): return []
     if r.returncode or not re.search(r"(?m)^hostname ", r.stdout) or re.search(r"(?m)^(?:proxy(?:command|jump) (?!none$)|bind(?:address|interface) |addressfamily (?!any$)|canonicalizehostname (?!false$|no$))", r.stdout): return []  # o dono já escolheu por onde passar
     return ["-o", "ProxyUseFdpass=yes", "-o", f"ProxyCommand={shlex.quote(sys.executable)} -I -c {shlex.quote(SEND_BY)} %h %p bbr"]
+SEND_PART = r'''
+import os, sys, time
+d, n = os.path.expanduser(sys.argv[1]), 0; end = time.time() + 30
+while not os.path.isdir(d) and time.time() < end: time.sleep(0.1)
+f = os.open(os.path.join(d, sys.argv[2]), os.O_WRONLY | os.O_CREAT, 0o600)  # sem truncar: a conexão que caiu ainda pode gravar, e os bytes são os mesmos
+while b := os.read(0, 1 << 16):
+    n += len(b)
+    while b: b = b[os.write(f, b):]
+    os.write(1, b"%d\n" % n)
+'''
+SEND_CONNS = 8  # no sshd padrão (MaxStartups 10), cabe com a conexão do preparo
 def prep_ssh(alias, arg, pack, end, gap=0, drop=None):  # (código, saída, erro); cortar o ssh encerra também o lado do Mac. drop(enviado, tamanho, bytes por segundo, fim do envio): larga se der True
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        p = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", *send_opts(alias), alias,
-                              "python3 -c " + shlex.quote(MAC_PREP) + " " + shlex.quote(json.dumps(arg))], stdin=pack, stdout=out, stderr=err)
+    size = os.fstat(pack.fileno()).st_size; n = min(SEND_CONNS, size >> 20)  # há horas em que a rota limita cada conexão (30/12/2026: 1 a 37 KB/s, 8 a 370 KB/s)
+    step = -(-size // n) if n > 1 else 0
+    arg = {**arg, "tmp": "tmp" + os.urandom(8).hex(), "parts": [min(step, size - i) for i in range(0, size, step)] if step else []}
+    ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", *send_opts(alias)]
+    remote = lambda code, *a: "python3 -c " + " ".join(map(shlex.quote, (code, *a)))
+    with contextlib.ExitStack() as files:
+        temp = lambda: files.enter_context(tempfile.TemporaryFile())
+        out, err, parts, procs = temp(), temp(), [], []
+        for k in arg["parts"]:
+            f = temp(); left = k
+            while left:
+                b = pack.read(min(left, 1 << 20))
+                if not b: raise OSError("pacote incompleto")
+                f.write(b); left -= len(b)
+            parts.append({"in": f, "out": temp(), "err": temp(), "sent": 0, "tries": 0, "at": 0, "p": None})
+        def feed(now):  # abre a conexão de cada parte e reabre a que caiu, com espera que dobra; devolve quanto o Mac disse que chegou
+            sent = 0
+            for i, x in enumerate(parts):
+                if x["p"] and x["p"].poll():
+                    if x["p"].returncode != 255 or x["tries"] == 5: x["err"].seek(0); raise OSError("envio em partes: " + prep_error(x["err"].read().decode(errors="replace"))[-300:])
+                    x["p"], x["at"] = None, now + 2 ** x["tries"]; x["tries"] += 1
+                if not x["p"] and now >= x["at"]:
+                    x["in"].seek(0); x["out"].seek(0); x["out"].truncate()
+                    x["p"] = subprocess.Popen([*ssh, "-S", "none", alias, remote(SEND_PART, f"{arg['root']}/{arg['key']}/{arg['tmp']}", f"part{i}")], stdin=x["in"], stdout=x["out"], stderr=x["err"]); procs.append(x["p"])
+                fd = x["out"].fileno(); said = os.pread(fd, 64, max(0, os.fstat(fd).st_size - 64)).split(b"\n")
+                if len(said) > 1 and said[-2].isdigit(): x["sent"] = max(x["sent"], int(said[-2]))
+                sent += x["sent"]
+            return sent
+        p = subprocess.Popen([*ssh, alias, remote(MAC_PREP, json.dumps(arg))], stdin=subprocess.DEVNULL if parts else pack, stdout=out, stderr=err); procs.append(p)
         try:
-            size, first, warm, done, at = os.fstat(pack.fileno()).st_size, None, False, None, 0
+            first, warm, done, at = None, False, None, 0
             while p.poll() is None:
-                now, sent = time.time(), os.lseek(pack.fileno(), 0, os.SEEK_CUR)  # o ssh lê deste mesmo descritor
+                now = time.time(); sent = feed(now) if parts else os.lseek(pack.fileno(), 0, os.SEEK_CUR)  # o ssh lê deste mesmo descritor
                 if now > end: raise subprocess.TimeoutExpired("ssh", arg["timeout"])
                 if sent >= size: done = done or now
                 if drop and now >= at:
-                    # ponytail: o que o ssh já leu e ainda não saiu (até ~2 MB) conta como enviado; se pesar, perguntar ao Mac quanto chegou
+                    # ponytail: numa conexão só, o que o ssh já leu e ainda não saiu (até ~2 MB) conta como enviado; em partes, quem conta é o Mac
                     if not first: first, warm, at = (now, sent) if warm else None, bool(sent), now + (gap if warm else 1)  # o começo só enche a memória do ssh: não é velocidade da rede
                     else:
                         bps, at = (sent - first[1]) / (now - first[0]), now + gap
                         if drop(sent, size, bps, done): raise Dropped(sent, bps)
                 time.sleep(0.1)
         finally:
-            if p.poll() is None: p.kill(); p.wait()
+            for x in procs:
+                if x.poll() is None: x.kill()
+                x.wait()
         out.seek(0); err.seek(0)
         return p.returncode, out.read(), err.read()
 def excludes(top):  # o que esta máquina ignora fora do .gitignore: sem isto, lá o arquivo local parece código novo

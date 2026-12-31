@@ -8,7 +8,7 @@ from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
-PARTS = ("pacote", "prazo", "livre", "abriu", "larga", "presa", "teto", "sobra", "rota"); SLOW = 25
+PARTS = ("pacote", "prazo", "livre", "abriu", "larga", "partes", "presa", "teto", "sobra", "rota"); SLOW = 25
 FAILED = []
 def ok(name, cond, extra=""):
     print(f"{'PASS' if cond else 'FAIL'} {name}" + ("" if cond else f" {str(extra)[:700]}"), flush=True)
@@ -23,7 +23,9 @@ FAKE_SSH = r'''#!/usr/bin/env python3
 import os, subprocess, sys
 if "mac-fake" not in sys.argv: sys.exit(255)
 env = {**os.environ, "SHELL": "/bin/bash", "VPS_HEAVY_NATIVE": "0", "HEAVY_STATE_DIR": os.environ["MAC_STATE"], "NO_MAC": "1", "PYTHONPATH": os.environ["T"] + "/py"}
-slow = os.environ["T"] + "/slow-net"  # bytes por segundo do envio
+slow = os.environ["T"] + "/slow-net"  # bytes por segundo de cada conexão
+if "part2" in sys.argv[-1] and os.path.exists(os.environ["T"] + "/sem-parte"): sys.exit("sem disco")
+if "part3" in sys.argv[-1] and os.path.exists(cai := os.environ["T"] + "/cai"): os.remove(cai); subprocess.run(["bash", "-c", sys.argv[-1]], env=env, input=os.read(0, 1 << 19)); sys.exit(255)  # a conexão cai no meio
 if not os.path.exists(slow) or os.fstat(0).st_size < 1 << 20: sys.exit(subprocess.run(["bash", "-c", sys.argv[-1]], env=env, start_new_session=True).returncode)
 import time
 p = subprocess.Popen(["bash", "-c", sys.argv[-1]], env=env, start_new_session=True, stdin=subprocess.PIPE)
@@ -148,7 +150,7 @@ def main(t, part):
         ok("a vaga que abriu aqui é de quem está na fila", until(lambda: q.poll() is not None, 25), (row(q).get("reason"), row(q).get("wait"), row(p).get("wait"), said(o2)))
 
     def larga():  # a rede é lenta de verdade, e a VPS abre vaga: pelo que este envio mediu, rodar aqui termina antes
-        mirror(); prep_took(15); commit("grande", os.urandom(8 << 20).hex()); (t / "slow-net").write_text("400000"); (state / "fake-est.json").write_text(json.dumps({"vitest": {"durationS": 5, "memMB": 500, "cpu": 1}}))
+        mirror(); prep_took(15); commit("grande", os.urandom(8 << 20).hex()); (t / "slow-net").write_text("50000"); (state / "fake-est.json").write_text(json.dumps({"vitest": {"durationS": 5, "memMB": 500, "cpu": 1}}))
         k, _ = job("--here", cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10); (state / "fake-mem").write_text("100"); p, o = job()
         going = lambda: subprocess.run(["pgrep", "-f", f"{t}/mirrors"], capture_output=True, text=True).stdout.split()
         ok("VPS cheia: começa a enviar", until(going, 15), said(o)); time.sleep(4); ok("sem vaga aqui, o envio lento segue", going() and p.poll() is None and "larg" not in said(o), said(o))
@@ -156,7 +158,15 @@ def main(t, part):
         ok("largar mata o envio e limpa o parcial no Mac", until(lambda: not going() and not list((t / "mirrors").glob("*/*/*/tmp*")), 5), (going(), list((t / "mirrors").glob("*/*/*"))))
         ok("largar não conta como falha, e o registro diz por quê", s["prep_fails"]() == {} and '"ev": "mac-drop"' in (state / "brake.log").read_text() and "falhou" not in said(o), said(o))
         net = json.loads(setup.read_text())["_net"]["vps"]; ok("a próxima previsão usa a velocidade medida neste envio", 200000 < net < 500000, net)
-        (t / "slow-net").write_text("2000000"); d, why = mirror(); v = next(v for x, v in json.loads(setup.read_text()).items() if "/s" in x); ok("o preparo seguinte passa, e o tempo do envio não conta como custo fixo do espelho", d and v["s"] >= 5 and v["w"] <= v["s"] - 3, (d, why, v))
+        (t / "slow-net").write_text("250000"); d, why = mirror(); v = next(v for x, v in json.loads(setup.read_text()).items() if "/s" in x); ok("o preparo seguinte passa, e o tempo do envio não conta como custo fixo do espelho", d and v["s"] >= 5 and v["w"] <= v["s"] - 3, (d, why, v))
+
+    def partes():  # a rota limita cada conexão: o pacote vai em partes, ao mesmo tempo
+        mirror(); prep_took(60); body = os.urandom(8 << 20).hex(); commit("grande", body); (t / "slow-net").write_text("300000"); (t / "cai").write_text(""); d, why = mirror(); net = json.loads(setup.read_text())["_net"]["vps"]
+        print(f"envio medido: {net} B/s", flush=True)
+        ok("cada conexão a 300 KB/s: o envio passa de 3 vezes isso, mesmo com uma que cai no meio", d and net > 900000, (d, why, net))
+        ok("o conteúdo chega inteiro, e as partes saem do Mac", d and (Path(d) / "grande").read_text() == body and not (t / "cai").exists() and not list(root.glob("*/*/tmp*")), (d, why))
+        (t / "sem-parte").write_text(""); commit("outro", os.urandom(8 << 20).hex()); prep_took(60); t0 = time.time(); d, why = mirror()
+        ok("parte que nunca passa: desiste com o motivo, bem antes do prazo", d is None and "envio em partes: sem disco" in why and time.time() - t0 < 60 and until(lambda: not list(root.glob("*/*/tmp*")), 5), (time.time() - t0, why))
 
     def presa():  # sem histórico, o job que prepara o Mac parecia "subindo" e segurava o seguinte
         commit("b"); (state / "fake-est.json").write_text("{}"); (t / "so-mac").write_text(""); (t / "slow").write_text(""); p, o = job()
@@ -245,7 +255,7 @@ def main(t, part):
         lim = lambda k: s["prep_limit"](conf, {**x, "setupS": 1}, k); ok("espelho que vai instalar tem prazo de preparo frio, mesmo com a estimativa de um quente", lim(f"{key}/s0") == lim(f"{key}/s7") == min(conf["macPrepTimeoutS"], 3 * conf["macColdS"]), (lim(f"{key}/s0"), lim(f"{key}/s7")))
         settled(); d, why = mirror(); ok("o espelho limpo continua servindo", d and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), why)
 
-    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "larga": larga, "presa": presa, "rota": rota}[part]()
+    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "larga": larga, "partes": partes, "presa": presa, "rota": rota}[part]()
     except Exception as e: ok(part, False, f"{type(e).__name__}: {e}")
     finally:
         for p in procs:

@@ -1,6 +1,7 @@
 import { customChatEffort } from '@/components/agent/custom-chat-picker'
 import type { CustomChatTab } from '@/components/agent/agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
+import { customChatModelDetails } from './custom-chat-model-search'
 import { SwitcherModelOptions } from './SwitcherModelOptions'
 import { SwitcherModelsPanel } from './SwitcherModelsPanel'
 
@@ -22,6 +23,7 @@ export function SwitcherCustomChatPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, effort, models, live, onPick, modelDisabled } = chat.customChat
+  const details = customChatModelDetails(models)
   const current = models.find((item) => item.id === model)
   const canEdit = Boolean(chat.checked) && !disabled && (!live || Boolean(live.effort?.settable))
   const options = !chat.checked
@@ -31,7 +33,7 @@ export function SwitcherCustomChatPanel({
       : customChatEffort(current, effort, { disabled: !canEdit, effortDefault }, t)
   return (
     <SwitcherModelsPanel
-      models={models.map(({ id, label }) => ({ id, label }))}
+      models={models.map(({ id, label }) => ({ id, label, detail: details.get(id) }))}
       current={chat.checked ? model : undefined}
       disabled={disabled || modelDisabled}
       busy={busy}

@@ -41,6 +41,7 @@ import type {
   AgentPickerChoice,
   CustomChatTab
 } from '../../../../../agent/agent-picker-search-rows'
+import { searchCustomChatModels } from './custom-chat-model-search'
 import { SwitcherCustomChatPanel } from './SwitcherCustomChatPanel'
 import { SwitcherAgentsPanel, type SwitcherAgent } from './SwitcherAgentsPanel'
 import { SwitcherMenuFrame } from './SwitcherMenuFrame'
@@ -63,6 +64,8 @@ type MenuState = {
   routedAgent: string | undefined
   customChats: readonly AgentPickerChoice[]
   openAgent: (agent: string) => void
+  leaveCustomChat: () => void
+  close: () => void
   pickAccount: React.ComponentProps<typeof SwitcherResults>['onPickAccount']
 }
 const MenuContext = createContext<MenuState | null>(null)
@@ -119,8 +122,8 @@ export function ChatSwitcherMenu({
       ...(disabledReason ? { disabledReason } : {})
     }
   })
-  for (const { id, label, icon } of customChats) {
-    agents.push({ agent: id, label, icon })
+  for (const { id, label, icon, checked } of customChats) {
+    agents.push({ agent: id, label, icon, custom: { checked: checked === true } })
   }
   const openAgent = (next: string): void => {
     const custom = customChats.find((choice) => choice.id === next)
@@ -151,11 +154,11 @@ export function ChatSwitcherMenu({
     query,
     setQuery,
     account,
-    agents: agents.filter(
-      (item) => !item.disabledReason && !customChats.some((choice) => choice.id === item.agent)
-    ),
+    agents: agents.filter((item) => !item.disabledReason && !item.custom),
     customChats,
     openAgent,
+    leaveCustomChat: () => setCustomPane(null),
+    close: props.onClose,
     pickAccount: (next, row) => {
       onNotePick()
       openAgent(next)
@@ -262,34 +265,57 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
           })),
           ...menu.customChats
             .filter((choice) => choice.matches?.(menu.query))
-            .map(({ id, label }) => ({
+            .map(({ id, label, icon }) => ({
               key: id,
               agent: id,
               label,
+              icon,
               onPick: () => menu.openAgent(id)
             }))
         ]}
-        models={results
-          .filter((setup) => setup.entry.agent !== automaticAgent)
-          .map((setup) => {
-            const effort = setup.choices.options?.effort
-            const level = setup.model.efforts.find((choice) => choice.value === effort)
-            return {
-              key: setupRowKey(setup),
-              agent: setup.entry.agent,
-              label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
-              detail: piModelProviderDetail(setup.entry, setup.model) ?? details.get(setup),
-              legacy: setup.model.isLegacy,
-              current:
-                !effort &&
-                setup.entry.agent === search?.current?.agent &&
-                setup.model.id === search.current.model,
-              onPick: (close) => {
-                menu.setQuery('')
-                search?.onPick(setup, close)
+        models={[
+          ...results
+            .filter((setup) => setup.entry.agent !== automaticAgent)
+            .map((setup) => {
+              const effort = setup.choices.options?.effort
+              const level = setup.model.efforts.find((choice) => choice.value === effort)
+              return {
+                key: setupRowKey(setup),
+                agent: setup.entry.agent,
+                label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
+                detail: piModelProviderDetail(setup.entry, setup.model) ?? details.get(setup),
+                legacy: setup.model.isLegacy,
+                current:
+                  !effort &&
+                  setup.entry.agent === search?.current?.agent &&
+                  setup.model.id === search.current.model,
+                onPick: (close: boolean) => {
+                  menu.leaveCustomChat()
+                  menu.setQuery('')
+                  search?.onPick(setup, close)
+                }
               }
-            }
-          })}
+            }),
+          ...searchCustomChatModels(menu.customChats, menu.query).map(
+            ({ chat, model, detail }) => ({
+              key: `${chat.id}\u0000${model.id}`,
+              agent: chat.id,
+              icon: chat.icon,
+              label: `${model.label} · ${chat.label}`,
+              detail,
+              current: chat.checked && model.id === chat.customChat.model,
+              onPick: (close: boolean) => {
+                menu.openAgent(chat.id)
+                if (!busy && !(chat.checked && model.id === chat.customChat.model)) {
+                  chat.customChat.onPick(model)
+                }
+                if (close) {
+                  menu.close()
+                }
+              }
+            })
+          )
+        ]}
         onPickAccount={menu.pickAccount}
       />
     )

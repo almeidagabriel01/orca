@@ -82,7 +82,8 @@ async function startFromChat(start: Start) {
     getSettings: () => ({
       nativeChatPermissionMode: 'ask',
       agentCmdOverrides: start.claudeCommand ? { claude: start.claudeCommand } : {}
-    })
+    }),
+    getRepo: () => undefined
   } as never)
   vi.spyOn(runtime.parts.chatHost, 'getStructuredAgentSessionCreateSupport').mockImplementation(
     async (place) =>

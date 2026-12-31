@@ -37,6 +37,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** The terminal coordinator reads Orca's reminder of an ask it left open. */
+const readReminder = (db: OrchestrationDb, questionId: string) =>
+  db.inbox.markAsRead([`msg_reminder_${questionId}`], { kind: 'terminal', handle: 'term_coord' })
+
 function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
   const harness = createOrchestrationRpcHarness()
@@ -305,7 +309,17 @@ it.each([
       terminal = null
       reconciler.ptyChanged('pty_coord')
     } else if (end === 'ends its turn') {
-      terminal = { ...working, working: false, succeeded: true }
+      const rested = { ...working, working: false, succeeded: true }
+      terminal = rested
+      reconciler.terminalChanged('terminal:term_coord', false)
+      await reconciler.settled()
+      // Its first end only reminds it; the turn that reads the reminder decides.
+      expect(db.questions.getQuestion(message.id)?.told).toBeNull()
+      terminal = working
+      readReminder(db, message.id)
+      reconciler.terminalChanged('terminal:term_coord', true)
+      await reconciler.settled()
+      terminal = rested
       reconciler.terminalChanged('terminal:term_coord', false)
     } else {
       db.runBindings.bindRun({
@@ -430,6 +444,26 @@ it.each([
     rowChanged({ before: { paneKey }, after: { paneKey } })
   }
   await checks.current()?.settled()
+  // An agent still there is reminded first; the turn that reads the reminder decides.
+  if (!end.startsWith('quits')) {
+    expect(db.questions.getQuestion(message.id)?.told).toBeNull()
+    const rested = rows
+    if (hookless) {
+      title('⠋ Codex')
+    } else {
+      rows = [row('working')]
+      rowChanged({ before: { paneKey }, after: { paneKey } })
+    }
+    readReminder(db, message.id)
+    await checks.current()?.settled()
+    if (hookless) {
+      title('Codex')
+    } else {
+      rows = rested
+      rowChanged({ before: { paneKey }, after: { paneKey } })
+    }
+    await checks.current()?.settled()
+  }
   expect(db.questions.getQuestion(message.id)?.told).toBe('unanswered')
   expect(mayWaitForUser(db, message.id)).toBe(mayWait)
 })
@@ -649,7 +683,8 @@ it.each([
 
 it('tells an ask at once when its chat coordinator only waits for mail in the background', async () => {
   const { told } = await setupChatLeavingRunning('orca orchestration check --wait')
-  expect(told()).toBe('unanswered')
+  // Told right after the reminder it is owed.
+  await vi.waitFor(() => expect(told()).toBe('unanswered'))
 })
 
 it("asks the chat whose mail started a finished worker's turn once no one reads its Run", async () => {

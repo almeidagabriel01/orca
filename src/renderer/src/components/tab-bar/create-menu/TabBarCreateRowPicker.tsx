@@ -20,7 +20,8 @@ export function TabBarCreateRowPicker({
 }): React.JSX.Element {
   const closeMenu = useDropdownMenuClose()
   const hoverTooltip = useCreateRowHoverTooltip()
-  const { scrollerRef, attachScroller, overflow, revealIcon } = useCreateRowScroller()
+  const { scrollerRef, attachScroller, overflow, subscribeToStripResize, revealIcon } =
+    useCreateRowScroller()
   const [activeIndex, setActiveIndex] = useState(0)
   const [keyboardNav, setKeyboardNav] = useState(false)
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
@@ -61,6 +62,7 @@ export function TabBarCreateRowPicker({
         highlightedIndex={keyboardNav ? active : hoveredIndex}
         tooltipIndex={keyboardNav ? active : hoverTooltip.tooltipIndex}
         overflow={overflow}
+        subscribeToStripResize={subscribeToStripResize}
         scrollerRef={scrollerRef}
         attachScroller={attachScroller}
         onEscape={closeMenu}

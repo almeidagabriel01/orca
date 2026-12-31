@@ -343,6 +343,32 @@ describe('settings:set validation and restart persistence (STA-6266)', () => {
     await set(store2, { customAcpAgents: [stripped] })
     expect(store2.getSettings().customAcpAgents).toEqual([{ ...stripped, future: true }])
   })
+  it('saves the fork-only settings, keeps them across restart and never lets a client write synced names', async () => {
+    const store = createStore()
+    const forkOnly: Partial<GlobalSettings> = {
+      usageColorRule: { watchAt: 70, criticalAt: 85 },
+      nineRouterBaseUrl: 'http://127.0.0.1:20999',
+      nineRouterUsageRefreshSeconds: 30,
+      nineRouterUsageForAccounts: false,
+      nineRouterAccountAliases: { 'claude:a': 'b' },
+      projectRunHostIds: { project: 'local' },
+      heavyRunHostDefault: null,
+      heavyAutoOverflow: false,
+      emptyWorkspaceSurface: 'default-agent',
+      orchestrationCloudWorkersEnabled: true,
+      computerAwakeMode: 'auto',
+      jobScheduler: { offloadEnabled: true },
+      notifications: { ...store.getSettings().notifications, usageLimit: false }
+    }
+    const names = { 'claude:a@example.invalid': { name: 'Work', updatedAt: 1 } }
+    store.updateSettings({ accountNames: names })
+    await set(store, { ...forkOnly, accountNames: {} })
+    await flushClose(store)
+    const reloaded = createStore()
+    expect(reloaded.getSettings()).toMatchObject({ ...forkOnly, accountNames: names })
+    await set(reloaded, { nineRouterBaseUrl: undefined, nineRouterAccountAliases: undefined })
+    expect(reloaded.getSettings().nineRouterBaseUrl).toBeUndefined()
+  })
   it('reads current theme after an overlapping flush and visits agentDefaultEnv entries once', async () => {
     let envReads = 0
     const envEntry = Object.defineProperty({}, 'FOO', {

@@ -63,8 +63,11 @@ export function tuiAgentToAgentKind(agent: TuiAgent): AgentKind {
 }
 
 // Initial-workspace launches carry only agent_kind; reverse-map it to stamp the tab's launch agent.
+// Reversed so the CLI's own agent, listed first, wins over the 9router one that shares its kind.
 const AGENT_BY_TUI_AGENT_KIND: Partial<Record<AgentKind, TuiAgent>> = Object.fromEntries(
-  Object.entries(TUI_AGENT_KIND_BY_AGENT).map(([agent, kind]) => [kind, agent as TuiAgent])
+  Object.entries(TUI_AGENT_KIND_BY_AGENT)
+    .toReversed()
+    .map(([agent, kind]) => [kind, agent as TuiAgent])
 )
 
 export function agentKindToTuiAgent(kind: AgentKind | null | undefined): TuiAgent | null {

@@ -29,7 +29,7 @@ const ALL_CHECKS: Partial<Record<string, F.Check>> = {
   ...F.READ_ONLY_SHARED_CHECKS
 }
 const CLEARABLE = F.keySet(
-  'avatarGenerationAgent editorFontSize editorFontWeight editorLineHeight nativeChatAppearance terminalColorOverrides terminalColorOverridesLight terminalDefaultShellArgs terminalMinimumContrastRatio terminalWordSeparator'
+  'avatarGenerationAgent editorFontSize editorFontWeight editorLineHeight nativeChatAppearance nineRouterAccountAliases nineRouterBaseUrl terminalColorOverrides terminalColorOverridesLight terminalDefaultShellArgs terminalMinimumContrastRatio terminalWordSeparator'
 )
 const ALREADY_SALVAGED = F.keySet(
   'agentCmdOverrides claudeManagedAccounts codexManagedAccounts commitMessageAi sourceControlAi voice'

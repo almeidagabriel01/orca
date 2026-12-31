@@ -15,6 +15,7 @@ export type SwitcherResult = {
   agent: string
   label: string
   detail?: string
+  icon?: ReactNode
   legacy?: boolean
   current?: boolean
   disabled?: boolean
@@ -70,7 +71,7 @@ export function SwitcherResults({
         result.onPick(close)
       }}
     >
-      <SwitcherAgentIcon agent={result.agent} size={14} />
+      {result.icon ?? <SwitcherAgentIcon agent={result.agent} size={14} />}
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
         <span className="min-w-0 truncate">{result.label}</span>
         {result.detail ? (

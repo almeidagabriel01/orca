@@ -180,7 +180,8 @@ const ACCOUNT_BASE_SPEC = {
   createdAt: isFiniteNumber,
   updatedAt: isFiniteNumber,
   lastAuthenticatedAt: isFiniteNumber,
-  signedOutAt: isOpt(isFiniteNumber)
+  signedOutAt: isOpt(isFiniteNumber),
+  awaitingCredential: isOpt((v) => v === true)
 } as const
 const CHATGPT_USER_SPEC = {
   id: isNonEmptyStr,

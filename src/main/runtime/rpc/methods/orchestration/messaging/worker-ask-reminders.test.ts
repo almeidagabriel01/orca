@@ -69,6 +69,7 @@ function setupTerminalCoordinator() {
     awaitsPerson: false,
     takesInput: true,
     working: false,
+    succeeded: false,
     closed: false
   }
   const { reconciler, stop } = startRestingQuestionReconciler(

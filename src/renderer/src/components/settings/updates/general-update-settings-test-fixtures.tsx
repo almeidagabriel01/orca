@@ -129,8 +129,13 @@ export function about(
         <PickedSettingsHostProvider value={picked?.name ?? null}>
           <GeneralUpdateSettingsSection
             headerAction={<GeneralSupportStarAction />}
-            hostTarget={
-              picked ? { kind: 'environment', environmentId: picked.environmentId } : undefined
+            hostScope={
+              picked
+                ? {
+                    target: { kind: 'environment', environmentId: picked.environmentId },
+                    available: true
+                  }
+                : undefined
             }
           />
         </PickedSettingsHostProvider>

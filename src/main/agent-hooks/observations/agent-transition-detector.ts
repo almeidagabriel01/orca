@@ -296,6 +296,13 @@ export class AgentTransitionDetector {
     return latest
   }
 
+  /** The pane's agent quit to its shell, and no newer agent reported since. */
+  hasEnded(paneKey: string): boolean {
+    const rows = this.store?.getStatusSnapshotForPane(paneKey) ?? []
+    const newest = Math.max(...rows.map((row) => row.receivedAt))
+    return rows.some((row) => row.receivedAt === newest && row.agentEnded)
+  }
+
   isHostListPane = (paneKey: string, worktreeId: string | null | undefined): boolean =>
     isHostListAgentPane(paneKey, worktreeId) &&
     (this.isOwnerWorkPane?.(paneKey, worktreeId) ?? true)

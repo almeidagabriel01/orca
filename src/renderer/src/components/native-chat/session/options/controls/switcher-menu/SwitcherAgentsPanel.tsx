@@ -15,6 +15,8 @@ export type SwitcherAgent = {
   label: string
   disabledReason?: string
   icon?: React.ReactNode
+  /** A custom chat agent: it has no accounts, so whether the chat uses it is all its row says. */
+  custom?: { checked: boolean }
 }
 
 /** Every agent by name, the open one over its accounts. In one column the names sit in a strip. */
@@ -135,7 +137,9 @@ export function SwitcherAgentsPanel({
       {agents.map((item, index) => {
         const isOpen = item.agent === open
         const label =
-          isOpen || (claudeRouted && item === claude) ? null : account.view(item.agent).label
+          isOpen || item.custom || (claudeRouted && item === claude)
+            ? null
+            : account.view(item.agent).label
         return (
           <Fragment key={item.agent}>
             <div
@@ -167,7 +171,9 @@ export function SwitcherAgentsPanel({
                 <span className={cn('max-w-[70%] shrink-0 truncate', isOpen && 'font-semibold')}>
                   {item.label}
                 </span>
-                {isOpen ? null : (
+                {item.custom?.checked ? (
+                  <Check className="ml-auto size-3.5 shrink-0" aria-hidden />
+                ) : isOpen ? null : (
                   <>
                     <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
                       {label === hostAccount ? null : label}
@@ -176,7 +182,7 @@ export function SwitcherAgentsPanel({
                   </>
                 )}
               </button>
-              {isOpen ? (
+              {isOpen && !item.custom ? (
                 <SwitcherAccounts
                   agent={item.agent}
                   label={item.label}

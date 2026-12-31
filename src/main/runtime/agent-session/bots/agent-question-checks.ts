@@ -75,7 +75,9 @@ export class AgentQuestionChecks {
           paneKeys,
           asking,
           awaitsPerson: asking || phases.includes('needs-you'),
-          takesInput: isMailboxTerminalTakingInput(terminal),
+          takesInput:
+            isMailboxTerminalTakingInput(terminal) &&
+            !paneKeys.some((paneKey) => agents.agentTransitions.hasEnded(paneKey)),
           working: phases.includes('working'),
           succeeded: paneKeys.every((paneKey) => {
             const row = agents.agentTransitions.latestRow(paneKey)

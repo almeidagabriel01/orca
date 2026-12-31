@@ -760,6 +760,9 @@ TUNE_DEF.update({
     "tailRx": r"playwright|e2e|maestro|lighthouse",
     "macSplitKBps": 512,  # abaixo desta taxa, o próximo pacote grande vai em partes; 0 desliga, -1 força
     "macSplitTtlS": 600,  # passado este tempo sem medir, volta a uma conexão
+    "macOriginBelowKBps": 512,  # abaixo desta taxa VPS->Mac (KB/s), prefere buscar commits direto no remoto (origin/fork); 0 desliga
+    "macPackCompress": "auto",  # compressão do pacote ida/volta: auto (zstd se ambos têm, senão gzip), zstd, gzip ou none
+    "macCloneDeps": True,  # macOS APFS: clona node_modules de outro espelho com o mesmo lockfile (cp -cR) antes de reinstalar
     "pairGraceS": 600,  # job vindo de outro host: a conexão caiu e quem o enviou não deu sinal por este tempo (s): para sozinho
     "cutRc": [143, -15, 130, -2, 137, -9],  # sinal, Ctrl-C ou OOM: a duração é só limite inferior
     "durationFactor": 1.15,  # erro aceito vai de 0,5x a 1,5x da estimativa: o centro fica acima da mediana
@@ -4048,7 +4051,12 @@ with open(os.path.join(root, "LEIA-ME.txt"), "w") as f:  # faxina de disco já a
     f.write("Cache da fila vps-heavy (espelhos para rodar testes aqui). Não apague à mão: cada envio remove os velhos sozinho (macMirrorDays, macMirrorKeep e macMirrorMaxGB, no painel).\n")
 sibs = [os.path.join(root, os.path.dirname(q["key"]), x, q["name"]) for x in sorted(os.listdir(os.path.dirname(home)))]  # os outros espelhos deste repositório
 sibs = [x for x in sibs if x != mirror and os.path.isdir(os.path.join(x, ".git"))]
-tmp, net = os.path.join(home, q["tmp"]), {}; os.mkdir(tmp, 0o700)
+def zstd_bin():
+    for c in (shutil.which("zstd"), "/opt/homebrew/bin/zstd", "/usr/local/bin/zstd"):
+        if c and os.path.isfile(c) and os.access(c, os.X_OK): return c
+    return None
+zb = zstd_bin()
+tmp, net = os.path.join(home, q["tmp"]), {"zstd": bool(zb)}; os.mkdir(tmp, 0o700)
 class Parts:  # o pacote que chega por várias conexões, cada uma no arquivo dela: lê na ordem, enquanto chegam
     n, f, left = -1, None, 0
     def read(self, size):
@@ -4066,7 +4074,35 @@ class Parts:  # o pacote que chega por várias conexões, cada uma no arquivo de
             if select.select([0], [], [], 0.05)[0]: stop(143, "envio em partes interrompido")
 try:
     t0 = time.time()
-    with tarfile.open(fileobj=Parts() if q["parts"] else sys.stdin.buffer, mode="r|") as t: t.extractall(tmp)
+    comp = q.get("comp") or ""
+    raw = Parts() if q.get("parts") else sys.stdin.buffer
+    if comp == "zstd":
+        if not zb: stop(5, "zstd ausente no Mac")
+        use_fd = hasattr(raw, "fileno")
+        zp = subprocess.Popen([zb, "-dc"], stdin=raw if use_fd else subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if not use_fd:
+            def _pump():
+                try:
+                    while (b := raw.read(65536)): zp.stdin.write(b)
+                except OSError: pass
+                finally:
+                    try: zp.stdin.close()
+                    except OSError: pass
+            threading.Thread(target=_pump, daemon=True).start()
+        tar_err = None
+        try:
+            with tarfile.open(fileobj=zp.stdout, mode="r|") as t: t.extractall(tmp)
+        except Exception as e: tar_err = e; raise
+        finally:
+            if zp.stdout: zp.stdout.close()
+            zerr = zp.stderr.read().decode(errors="replace").strip() if zp.stderr else ""
+            if zp.stderr: zp.stderr.close()
+            zrc = zp.wait()
+            if zrc and tar_err is None: stop(5, "zstd: " + (zerr or f"código {zrc}"))
+    elif comp == "gzip":
+        with tarfile.open(fileobj=raw, mode="r|gz") as t: t.extractall(tmp)
+    else:
+        with tarfile.open(fileobj=raw, mode="r|") as t: t.extractall(tmp)
     net["getS"] = round(time.time() - t0, 2); received = time.monotonic()
     if not os.path.isdir(os.path.join(mirror, ".git")):
         shutil.rmtree(mirror, ignore_errors=True)
@@ -4081,22 +4117,32 @@ try:
     with open(os.path.join(mirror, ".git", "info", "exclude"), "w") as f: f.write(q.get("exclude", ""))
     bundle = os.path.join(tmp, "head.bundle")
     mute = []  # o origin não respondeu: não pergunta de novo
-    def fetch(shas, part=None):  # part: até esta parte do prazo que resta espera pelo origin, porque ainda dá para mandar da VPS. None: vieram; senão, o que cada fonte respondeu. Só pelo sha: buscar refs/* do clone quebra no APFS (refs que diferem só na caixa)
+    def fetch(shas, part=None, extra_url=None, extra_ref=None):  # part: até esta parte do prazo que resta espera pelo remoto, porque ainda dá para mandar da VPS. None: vieram; senão, o que cada fonte respondeu. Só pelo sha: buscar refs/* do clone quebra no APFS (refs que diferem só na caixa)
         said = [] if clone else ["clone do Mac: " + ("trava ocupada" if busy_lock and q["clone"] else "não há")]
-        for name, src in ([("clone do Mac", clone)] if clone else []) + [("espelho " + x.split(os.sep)[-2], x) for x in sibs] + [("origin", "origin")]:
-            up = ["--upload-pack", "git -c uploadpack.allowAnySHA1InWant=true upload-pack"] if src != "origin" else []
+        srcs = ([("clone do Mac", clone)] if clone else []) + [("espelho " + x.split(os.sep)[-2], x) for x in sibs]
+        if extra_url and extra_url != q["origin"]: srcs.append(("remoto", extra_url))
+        srcs.append(("origin", "origin"))
+        for name, src in srcs:
+            remote = name in ("remoto", "origin")
+            up = [] if remote else ["--upload-pack", "git -c uploadpack.allowAnySHA1InWant=true upload-pack"]
             t0 = time.time()
             if src == "origin" and mute: continue
-            try: r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", *up, src, *shas], capture_output=True, text=True, timeout=max(1, (q["timeout"] - t0 + begun) * part) if part and src == "origin" else None)
-            except subprocess.TimeoutExpired as e: mute.append(1); said.append(f"origin: sem resposta em {e.timeout:.0f} s"); continue
+            try: r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", *up, src, *shas], capture_output=True, text=True, timeout=max(1, (q["timeout"] - t0 + begun) * part) if part and remote else None)
+            except subprocess.TimeoutExpired as e:
+                if src == "origin": mute.append(1)
+                said.append(f"{name}: sem resposta em {e.timeout:.0f} s"); continue
+            if r.returncode and remote and extra_ref and len(shas) == 1 and (name == "remoto" or not extra_url or extra_url == q["origin"]) and ("not our ref" in r.stderr or "unadvertised object" in r.stderr):  # servidor git sem allowAnySHA1InWant: tenta pelo ref do branch
+                try: r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", src, extra_ref], capture_output=True, text=True, timeout=max(1, (q["timeout"] - t0 + begun) * part) if part else None)
+                except subprocess.TimeoutExpired as e: said.append(f"{name}: sem resposta em {e.timeout:.0f} s"); continue
+                if not r.returncode and subprocess.run(["git", "-C", mirror, "cat-file", "-e", shas[0] + "^{commit}"], capture_output=True).returncode: r = subprocess.CompletedProcess([], 1, "", "ref não tem o commit")
             if not r.returncode:
-                if src == "origin": net["originS"] = round(time.time() - t0, 2)
+                if remote: net["originS"] = round(time.time() - t0, 2)
                 return None
-            if src == "origin" and "not our ref" not in r.stderr: mute.append(1)
+            if src == "origin" and "not our ref" not in r.stderr and "unadvertised object" not in r.stderr: mute.append(1)
             said.append(name + ": " + (r.stderr.strip().splitlines() or ["código " + str(r.returncode)])[0])
         return "; ".join(said)
-    def want(shas, part=None):
-        said = fetch(shas, part)
+    def want(shas, part=None, extra_url=None, extra_ref=None):
+        said = fetch(shas, part, extra_url=extra_url, extra_ref=extra_ref)
         if said: lack("git fetch: faltam commits (" + " ".join(x[:10] for x in shas[:3]) + ") no espelho: " + said, shas)
     def lack(why, tried=()):  # 6: a VPS manda de novo, e só deixa de fora o que este espelho prova agora que tem, com a história inteira
         if q.get("full"): stop(5, why)  # falhou com tudo no pacote: o defeito é daqui
@@ -4104,7 +4150,7 @@ try:
         print(json.dumps({"have": [x for r in out if not r.returncode for x in r.stdout.split()] + [x for x in set(q["refs"].values()) if x not in tried and not fetch([x], 0.5)]}))
         stop(6, why)
     if q.get("base") and subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["base"]], capture_output=True).returncode:
-        want([q["base"]])
+        want([q["base"]], extra_url=q.get("baseUrl"), extra_ref=q.get("baseRef"))
     if os.path.exists(bundle):
         bref = q.get("bref") or "HEAD"
         if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, bref], capture_output=True).returncode:
@@ -4201,8 +4247,8 @@ try:
             if os.path.lexists(dst): os.remove(dst)
             if os.path.islink(src): os.symlink(there(os.readlink(src)), dst)
             else: put(src, dst)
-    def installed(step):  # o que a instalação deixou: nomes dos pacotes e o registro que o gerenciador grava por último. Um job pode estragar isto (npm ci parado no meio)
-        d = os.path.join(mirror, step["dir"]); names, marks = [], {}
+    def installed(step, at=None):  # o que a instalação deixou: nomes dos pacotes e o registro que o gerenciador grava por último. Um job pode estragar isto (npm ci parado no meio)
+        d = os.path.join(at or mirror, step["dir"]); names, marks = [], {}
         if step.get("venv"):
             for b, dirs, _ in os.walk(os.path.join(d, ".venv")):
                 if os.path.basename(b) == "site-packages": names += [x for x in dirs if x.endswith(".dist-info")]; dirs[:] = []
@@ -4217,7 +4263,45 @@ try:
             try: marks[m] = hashlib.sha1(open(os.path.join(base, m), "rb").read()).hexdigest()
             except OSError: pass
         return {"names": sorted(names), "marks": marks}
-    def stamp_of(step): return os.path.join(mirror, ".git", "vh-deps-" + hashlib.sha1((step["dir"] + (" venv" if step.get("venv") else "")).encode()).hexdigest())
+    def stamp_of(step, at=None): return os.path.join(at or mirror, ".git", "vh-deps-" + hashlib.sha1((step["dir"] + (" venv" if step.get("venv") else "")).encode()).hexdigest())
+    def clone_deps(step, d):  # APFS copy-on-write (cp -cR) de node_modules de um espelho irmão ocioso e íntegro com o mesmo stamp: 0 bytes extras
+        if not q.get("cloneDeps", True) or step.get("venv") or sys.platform != "darwin": return False
+        if os.path.exists(os.path.join(d, "pnpm-workspace.yaml")): return False  # monorepo workspace pode ter vários node_modules e postinstall
+        try:
+            if json.load(open(os.path.join(d, "package.json"))).get("workspaces"): return False
+        except (OSError, ValueError, TypeError): pass
+        dst = os.path.join(d, "node_modules")
+        def rm_dst():
+            if os.path.islink(dst): os.unlink(dst)
+            else: shutil.rmtree(dst, ignore_errors=True)
+        for sib in sibs:
+            fds = []
+            try:
+                sib_home = os.path.dirname(sib)
+                for p in (sib_home, os.path.join(sib, ".git", "vh-busy")):
+                    if not os.path.exists(p): continue
+                    fd = os.open(p, os.O_RDONLY)
+                    try: fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB); fds.append(fd)
+                    except OSError: os.close(fd); raise
+                was = json.load(open(stamp_of(step, sib)))
+                if was.get("stamp") != step["stamp"]: continue
+                src = os.path.join(sib, step["dir"], "node_modules")
+                if not os.path.isdir(src) or os.path.islink(src): continue
+                cur = installed(step, sib)
+                if was["marks"] != cur["marks"] or not (set(was["names"]) <= set(cur["names"])): continue
+                rm_dst()
+                if subprocess.run(["cp", "-cR", src, dst], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+                    rm_dst(); continue
+                now = installed(step)
+                if was["marks"] == now["marks"] and set(was["names"]) <= set(now["names"]):
+                    net["clonedDeps"] = True; return True
+                rm_dst()
+            except (OSError, ValueError, TypeError, KeyError): rm_dst()
+            finally:
+                for fd in fds:
+                    try: os.close(fd)
+                    except OSError: pass
+        return False
     for step in q["install"]:
         d = os.path.join(mirror, step["dir"])
         stamp = stamp_of(step)
@@ -4227,7 +4311,7 @@ try:
         t0 = time.time()
         try: os.remove(stamp)  # instalação pela metade não passa por pronta
         except OSError: pass
-        if sh(step["cmd"], d, q["timeout"]): stop(7 if step.get("venv") else 5, "instalação falhou: " + step["cmd"])
+        if not clone_deps(step, d) and sh(step["cmd"], d, q["timeout"]): stop(7 if step.get("venv") else 5, "instalação falhou: " + step["cmd"])
         spent += time.time() - t0
         with open(kept + ".new", "w") as f: f.write("\0".join(y for x in ignored() for y in leaves(x)))
         os.replace(kept + ".new", kept)
@@ -5206,7 +5290,8 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     try: sim = bool(re.search(conf["macLockRx"], text))
     except re.error: sim = True
     miss = mac_missing(top, head, (hit.get("have") or []) + mac_heads(mkey))
-    get = int(get_s(miss, "origin" if miss and by_origin(conf, miss) else "vps"))
+    net = state_json("mac-setup.json").get("_net") or {}
+    get = int(get_s(miss, "origin" if miss and by_origin(conf, miss) and "origin" in net else "vps"))
     try: send_b = size_of(top, [p for x in tree_files(top, text) for p in x]) + size_of("/", [*plan["files"].values(), *plan["own"].values()]) if head == git_out(top, "rev-parse", "HEAD") else 0
     except (OSError, subprocess.SubprocessError): send_b = 0
     return {"progs": sorted(programs(text, [top, os.path.realpath(top)]))[:200], "peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "here": cwd, "install": install, "key": mkey, "job": key,
@@ -5233,9 +5318,52 @@ def missing_bytes(top, head, have):  # bytes dos commits que faltam no Mac; None
     return int(n) if (n or "").isdigit() else None
 NET_BPS = 4 << 20  # bytes por segundo até o 1º preparo que mede
 def get_s(size, way="vps"): return size / (state_json("mac-setup.json").get("_net") or {}).get(way, NET_BPS) if size else 0
-def by_origin(conf, size):  # busca no origin, e não num pacote daqui: passa do maior envio, ou o origin já se mostrou mais rápido
+def by_origin(conf, size):  # busca no remoto (origin/fork), e não num pacote daqui: passa do maior envio, remoto mais rápido ou VPS medida lenta
     net = state_json("mac-setup.json").get("_net") or {}
-    return size > conf["macMaxMB"] << 20 or "origin" in net and net["origin"] > net.get("vps", NET_BPS)
+    below = tune("macOriginBelowKBps")
+    return size > conf["macMaxMB"] << 20 or ("origin" in net and net["origin"] > net.get("vps", NET_BPS)) or (below > 0 and "vps" in net and net["vps"] < below * 1024)
+REMOTE_CRED = re.compile(r"^(?!ssh://)[\w+-]+://[^/\s@]+@")  # não mandar URL com senha/token embutido para o Mac
+def remote_base(top, head, known, refs):  # (sha, url, ref) de um ref remoto (origin, fork, branch publicada) que minimiza o bundle da VPS
+    remotes = {}
+    for line in (git_out(top, "remote", "-v") or "").splitlines():
+        if "\t" not in line or not line.endswith(" (fetch)"): continue
+        name, rest = line.split("\t", 1)
+        url = rest[:-8].strip()
+        if url and not REMOTE_CRED.match(url): remotes.setdefault(name, url)
+    cands, seen = [], set()
+    for line in (git_out(top, "for-each-ref", "--merged", head, "--sort=-committerdate", "--count=30", "--format=%(objectname)\t%(refname)", "refs/remotes") or "").splitlines():
+        if "\t" not in line: continue
+        sha, ref = line.split("\t", 1)
+        segs = ref.split("/")
+        if len(segs) < 4 or segs[-1] == "HEAD": continue
+        url = remotes.get(segs[2])
+        if not url or sha in seen: continue
+        seen.add(sha); branch = "refs/heads/" + "/".join(segs[3:])
+        if sha == head: return sha, url, branch  # commit exato já publicado em algum remoto: 0 commits da VPS
+        cands.append((sha, url, branch))
+    mains = []
+    for r, url in remotes.items():
+        for b in ("main", "master", "fork-main"):
+            sha = git_out(top, "rev-parse", "--verify", "-q", f"refs/remotes/{r}/{b}")
+            if sha and sha not in seen: seen.add(sha); mains.append((sha, url, "refs/heads/" + b))
+    pool = cands[:5] + mains[:3]
+    if not pool:
+        sha = next(iter(refs.values()), None)
+        return (sha, remotes.get("origin"), None) if sha else (None, None, None)
+    best, best_n = None, None
+    for sha, url, branch in pool:
+        cnt = git_out(top, "rev-list", "--count", head, "--not", *known, sha)
+        n = int(cnt) if (cnt or "").isdigit() else 1 << 30
+        if best_n is None or n < best_n:
+            best, best_n = (sha, url, branch), n
+            if n == 0: break
+    return best or (None, None, None)
+def pack_comp(has_files, out):  # compressão do pacote enviado ao Mac: zstd se ambos têm, senão gzip; bundle puro já é comprimido
+    mode = str(tune("macPackCompress") or "auto").lower()
+    if mode == "none" or (mode == "auto" and not has_files): return ""
+    mac_zstd = (state_json("mac-setup.json").get("_net") or {}).get("zstd")
+    if mode in ("auto", "zstd") and mac_zstd and shutil.which("zstd") and hasattr(out, "fileno"): return "zstd"
+    return "gzip"
 def mac_subs(src, mirror, home="~"):  # [(como foi escrito aqui, caminho no Mac)], o mais longo primeiro. Programa instalado vale o de lá; o resto do home e o /tmp ficam dentro do espelho
     pairs = [(t, mirror) for t in dict.fromkeys([src["top"], os.path.realpath(src["top"])])] + [(v, os.path.join(mirror, r, ".venv")) for v, r in src.get("venvs", {}).items() if not under(v, [src["top"], os.path.realpath(src["top"])])]
     pairs += [(f"{HOME}/{x}", f"{home}/{x}") for x in TOOL_DIRS] + [(p, f"{mirror}/.git/vh-extra{p}") for p in (HOME, "/private/tmp", "/tmp")]
@@ -5248,7 +5376,7 @@ def subs_rx(pairs): return "(?:" + "|".join((r"(?<![\\\w])" if a[0] == "$" else 
 def subst(text, pairs): return re.sub(subs_rx(pairs), lambda m: dict(pairs)[m[0]], text) if pairs else text
 
 def no_cache(t): return None if "__pycache__" in t.name.split("/") else t
-def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os arquivos da árvore; devolve (apagados, refs)
+def mac_pack(conf, src, out):  # tar (comprimido se houver arquivos) com o bundle dos commits que faltam e os arquivos da árvore; devolve (apagados, refs, comp)
     top = src["top"]
     def z(*a):  # clone velho no Mac: o bundle é grande e demora
         r = subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, timeout=conf["macPrepTimeoutS"], stdin=subprocess.DEVNULL, check=True)
@@ -5264,15 +5392,22 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
         sha = git_out(top, "rev-parse", "--verify", "-q", ref)
         if sha: refs[ref] = sha
     known = known_here(top, src["have"])
-    with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=out, mode="w") as t:
+    has_files = bool(here or src["files"] or (same and src["own"]))
+    comp = pack_comp(has_files, out)
+    with tempfile.TemporaryDirectory() as tmp:
         bundle = os.path.join(tmp, "head.bundle")
         # sem nada que falte lá, o git recusa o bundle vazio
         missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
-        base = next(iter(refs.values()), None)
         size = src.get("missB")
-        if base and not src.get("full") and (int(missing or 0) > 500 if size is None else by_origin(conf, size)):  # grande demais para mandar daqui: o espelho busca no origin
-            src["base"] = base; known.append(base)
-            missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
+        if not src.get("full") and (int(missing or 0) > 500 if size is None else by_origin(conf, size)):  # grande demais ou VPS lenta: o espelho busca direto no remoto (origin/fork)
+            base, base_url, base_ref = remote_base(top, src["head"], known, refs)
+            if base:
+                src["base"] = base
+                if base_url: src["baseUrl"] = base_url
+                if base_ref: src["baseRef"] = base_ref
+                known.append(base)
+                missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
+        has_bundle = False
         if missing != "0":
             src["bref"] = "HEAD" if same else f"refs/vh-heavy/{os.getpid()}"  # o git só empacota por ref: ref temporária no commit do job
             if not same: z("update-ref", src["bref"], src["head"])
@@ -5280,12 +5415,32 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
             finally:
                 if not same: z("update-ref", "-d", src["bref"])
             if src.get("full") and (n := os.path.getsize(bundle)) > conf["macMaxMB"] << 20: raise ValueError(f"{src['full']}; mandar daqui tudo que falta dá {n >> 20} MB, mais que macMaxMB")
-            t.add(bundle, "head.bundle")
-        for p in here: t.add(os.path.join(top, p), "files/" + p, recursive=False)
-        for p, f in sorted(src["files"].items()): t.add(f, "extra" + p, filter=no_cache)
-        if same:
-            for p, f in sorted(src["own"].items()): t.add(f, "own/" + p, filter=no_cache)
-    return deleted, refs
+            has_bundle = True
+        def fill(t):
+            if has_bundle: t.add(bundle, "head.bundle")
+            for p in here: t.add(os.path.join(top, p), "files/" + p, recursive=False)
+            for p, f in sorted(src["files"].items()): t.add(f, "extra" + p, filter=no_cache)
+            if same:
+                for p, f in sorted(src["own"].items()): t.add(f, "own/" + p, filter=no_cache)
+        if comp == "zstd":
+            out.flush()
+            zp = subprocess.Popen(["zstd", "-q", "-3"], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.PIPE)
+            pack_err = None
+            try:
+                with tarfile.open(fileobj=zp.stdin, mode="w|") as t: fill(t)
+            except Exception as e: pack_err = e; raise
+            finally:
+                try: zp.stdin.close()
+                except OSError: pass
+                zerr = zp.stderr.read().decode(errors="replace").strip() if zp.stderr else ""
+                if zp.stderr: zp.stderr.close()
+                zrc = zp.wait()
+                if zrc and pack_err is None: raise OSError("zstd: " + (zerr or f"código {zrc}"))
+        elif comp == "gzip":
+            with tarfile.open(fileobj=out, mode="w:gz", compresslevel=3) as t: fill(t)
+        else:
+            with tarfile.open(fileobj=out, mode="w") as t: fill(t)
+    return deleted, refs, comp
 
 MIRROR_MARK = "\0mirror\0"  # mac_subs sem saber o caminho do espelho: o MAC_PREP põe o dele no lugar
 MAC_SIM_RX = r"launchd_sim|Simulator\.app|qemu-system|(?:^|/)emulator(?:64-\S+)? "
@@ -5531,12 +5686,12 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
             repos = state_json("mac-repos.json")
             if repos.pop(repo_key(src["url"]), None): save(f"{Q}/mac-repos.json", json.dumps(repos))
             rc, limit = None, conf["macPrepTimeoutS"]; end = time.time() + limit  # o pacote é outro: o prazo do primeiro não serve
-            src = {**src, "full": prep_error(err.decode(errors="replace")) or "faltam commits no Mac", "base": None, "have": sure}
+            src = {**src, "full": prep_error(err.decode(errors="replace")) or "faltam commits no Mac", "base": None, "baseUrl": None, "baseRef": None, "have": sure}
         with tempfile.TemporaryFile() as pack:
-            deleted, refs = mac_pack(conf, src, pack)
+            deleted, refs, comp = mac_pack(conf, src, pack)
             pack.seek(0)
             arg = {"root": conf["macMirrorRoot"], "key": key, "name": os.path.basename(repo_key(src["url"])), "clone": src["clone"],
-                   "origin": src["url"], "head": src["head"], "base": src.get("base"), "full": bool(src.get("full")), "bref": src.get("bref"), "refs": refs, "deleted": deleted, "install": src["install"],
+                   "origin": src["url"], "head": src["head"], "base": src.get("base"), "baseUrl": src.get("baseUrl"), "baseRef": src.get("baseRef"), "comp": comp, "cloneDeps": bool(tune("macCloneDeps")), "full": bool(src.get("full")), "bref": src.get("bref"), "refs": refs, "deleted": deleted, "install": src["install"],
                    "locks": conf["macLocks"], "docker": src["docker"],
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in pairs], "rx": subs_rx(pairs), "exclude": excludes(src["top"]), "dirs": src["dirs"], "links": [x for x in src["venvs"].items() if not under(x[0], [src["top"], os.path.realpath(src["top"])])], "dockerWait": conf["macDockerWaitS"],
                    "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "maxGB": conf["macMirrorMaxGB"], "diskShare": conf["macMirrorDiskShare"], "using": mirrors_busy(), "sim": src["sim"], "timeout": limit}
@@ -5570,6 +5725,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
     finally:
         if get is not None: os.close(get)
     setup = state_json("mac-setup.json"); net = setup.setdefault("_net", {})
+    if "zstd" in auto: net["zstd"] = bool(auto["zstd"])
     if size >= 1 << 20 and auto.get("getS"): record_send(net, size / max(auto["getS"], 0.1), auto["getAgeS"])  # envio pequeno não mede a rede
     if src.get("base") and (src.get("missB") or 0) >= 1 << 20 and auto.get("originS"): net["origin"] = int(src["missB"] / max(auto["originS"], 0.1))
     for k, v in setup.items():  # apagado lá: não serve mais de espelho livre, mas o tempo medido fica
@@ -7092,7 +7248,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
     return rc
 # ---- depois da ida: o que volta do Mac, e se a falha é do teste ou do ambiente de lá
 MAC_BACK_SRC = r'''
-import io, json, os, re, subprocess, sys, tarfile
+import io, json, os, re, shutil, subprocess, sys, tarfile
 q = json.loads(sys.argv[1]); top = q["mirror"]; extra = os.path.join(top, ".git", "vh-extra"); since = os.stat(extra + ".stamp").st_mtime_ns
 skip = re.compile(r"node_modules|\.?venv|__pycache__|\.git|\.?cache|\..*cache.*|\.(?:turbo|nx|gradle|yarn|pnpm-store)|DerivedData|Pods")
 def git(*a): return [x for x in subprocess.run(["git", "-c", "core.quotePath=false", "-C", top, *a], capture_output=True, text=True, errors="surrogateescape").stdout.split("\0") if x]
@@ -7129,19 +7285,41 @@ back = {p: f for p, f in back.items() if p not in secret and p not in fat}
 size = sum(os.path.getsize(f) for p, f in back.items() if p not in [x for _, x in side]); big = size > q["max"]
 try: r = subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "--pair", q["pair"], "out"], capture_output=True, timeout=60); said = r.stdout[-q["tail"]:] + b"\n" + r.stderr[-q["tail"]:]
 except (OSError, subprocess.SubprocessError): said = b""
+def zstd_bin():
+    for c in (shutil.which("zstd"), "/opt/homebrew/bin/zstd", "/usr/local/bin/zstd"):
+        if c and os.path.isfile(c) and os.access(c, os.X_OK): return c
+    return None
+zb = zstd_bin(); want_comp = str(q.get("comp") or "auto").lower()
+use_comp = "" if (big or not back or want_comp == "none") else ("zstd" if want_comp in ("auto", "zstd") and q.get("zstd") and zb else "gzip")
 out = sys.stdout.buffer
-out.write(json.dumps({"ran": [x for x in q["hidden"] if os.path.exists(os.path.join(top, ".git/vh-hidden", x + ".ran"))], "secret": sorted(secret), "fat": fat, "code": sorted(code), "big": size if big else 0, "said": said.decode("utf-8", "replace"), "home": os.path.expanduser("~")}).encode() + b"\n")
-with tarfile.open(fileobj=out, mode="w|") as t:
-    for p, f in sorted(back.items()) if not big else []: t.add(f, p.lstrip("/"), recursive=False)
+out.write(json.dumps({"ran": [x for x in q["hidden"] if os.path.exists(os.path.join(top, ".git/vh-hidden", x + ".ran"))], "secret": sorted(secret), "fat": fat, "code": sorted(code), "big": size if big else 0, "said": said.decode("utf-8", "replace"), "home": os.path.expanduser("~"), "comp": use_comp}).encode() + b"\n")
+out.flush()
+if use_comp == "zstd":
+    zp = subprocess.Popen([zb, "-q", "-3"], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL)
+    try:
+        with tarfile.open(fileobj=zp.stdin, mode="w|") as t:
+            for p, f in sorted(back.items()): t.add(f, p.lstrip("/"), recursive=False)
+    finally:
+        try: zp.stdin.close()
+        except OSError: pass
+        zrc = zp.wait()
+    if zrc: sys.exit(zrc)
+elif use_comp == "gzip":
+    with tarfile.open(fileobj=out, mode="w|gz", compresslevel=3) as t:
+        for p, f in sorted(back.items()): t.add(f, p.lstrip("/"), recursive=False)
+else:
+    with tarfile.open(fileobj=out, mode="w|") as t:
+        for p, f in sorted(back.items()) if not big else []: t.add(f, p.lstrip("/"), recursive=False)
 '''
 def mac_result(conf, req, pair):  # o que o job deixou lá: {"secret", "fat", "code", "big", "said", "files": {caminho daqui: (conteúdo, modo)}}; None: o Mac não respondeu
-    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "files": sorted([*req["files"], *req.get("news", [])]), "secret": [[r.pattern, r.flags & re.I] for r in (SECRET, FOLDER_SECRET, SECRET_DIR)], "own": req["own"], "pair": pair, "hidden": req.get("hidden") or [], "max": conf["macBackMaxMB"] << 20, "tail": SAID_TAIL}
+    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "files": sorted([*req["files"], *req.get("news", [])]), "secret": [[r.pattern, r.flags & re.I] for r in (SECRET, FOLDER_SECRET, SECRET_DIR)], "own": req["own"], "pair": pair, "hidden": req.get("hidden") or [], "max": conf["macBackMaxMB"] << 20, "tail": SAID_TAIL, "comp": str(tune("macPackCompress") or "auto"), "zstd": bool(shutil.which("zstd"))}
     try:
         r = mac_ssh(conf, req["alias"], MAC_BACK_SRC, arg, None, conf["macPrepTimeoutS"])
         head, _, pack = r.stdout.partition(b"\n")
         if r.returncode: return None
-        got = json.loads(head); got["files"] = {}
-        with tarfile.open(fileobj=io.BytesIO(pack), mode="r|") as t:
+        got = json.loads(head); got["files"] = {}; comp = got.get("comp") or ""
+        if comp == "zstd": pack = subprocess.run(["zstd", "-dc"], input=pack, capture_output=True, check=True, timeout=conf["macPrepTimeoutS"]).stdout
+        with tarfile.open(fileobj=io.BytesIO(pack), mode="r|gz" if comp == "gzip" else "r|") as t:
             for m in t:
                 if m.isfile(): got["files"]["/" + m.name.lstrip("/")] = (t.extractfile(m).read(), m.mode & 0o777)
         return got

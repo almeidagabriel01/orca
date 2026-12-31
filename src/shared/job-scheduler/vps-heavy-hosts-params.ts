@@ -131,6 +131,28 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'Seconds without keyboard or mouse.',
     { min: 0, step: 60, unit: 's' }
   ),
+  num(
+    'tune.macOriginBelowKBps',
+    512,
+    'mac',
+    'Prefer direct remote fetch below',
+    'When measured VPS-to-Mac throughput is below this rate, the Mac fetches commits directly from origin or fork remotes instead of pulling them from the VPS. 0 disables.',
+    { min: 0, step: 128, unit: 'KB/s' }
+  ),
+  text(
+    'tune.macPackCompress',
+    'auto',
+    'mac',
+    'Mirror transfer compression',
+    'Wire compression for mirror uploads and returned files: auto (zstd when both hosts have it, otherwise gzip), zstd, gzip, or none.'
+  ),
+  bool(
+    'tune.macCloneDeps',
+    true,
+    'mac',
+    'Clone dependencies on APFS',
+    'Seed node_modules in a new mirror slot via copy-on-write (cp -cR) from a verified sibling mirror with the same lockfile stamp.'
+  ),
   // ---- Mac (native_conf) ----
   bool(
     'offload',

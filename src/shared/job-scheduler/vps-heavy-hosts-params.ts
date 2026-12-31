@@ -206,6 +206,22 @@ export const HOSTS_PARAMS: ParamDef[] = [
     { min: 0, step: 60, unit: 's' }
   ),
   num(
+    'tune.macSplitKBps',
+    512,
+    'mac',
+    'Split slow mirror uploads below',
+    'Use up to eight SSH connections for packs of 2 MiB or more if the last upload was slower. 0 = never, -1 = always.',
+    { min: -1, step: 1, unit: 'KB/s' }
+  ),
+  num(
+    'tune.macSplitTtlS',
+    600,
+    'mac',
+    'Mirror upload speed stays valid for',
+    'After this time without a measurement, automatic mode tries one connection again.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  num(
     'macPrepTimeoutS',
     900,
     'mac',

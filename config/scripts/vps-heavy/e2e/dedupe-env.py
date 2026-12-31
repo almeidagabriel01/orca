@@ -81,6 +81,39 @@ def main(root):
         assert "reaproveitando" in later[2] and runs() == before + 1, (later, runs())
     check("o que muda por sessão não separa pedidos iguais", session_noise)
 
+    def antigravity_session():
+        def agy(n):
+            return {
+                "APP_MODE": "sessao-agy",
+                "ANTIGRAVITY_CONVERSATION_ID": f"76acc552-2d12-472e-b3f4-e8c279c1180{n}",
+                "ANTIGRAVITY_ROOT_CONVERSATION_ID": f"11acc552-2d12-472e-b3f4-e8c279c1180{n}",
+                "ANTIGRAVITY_TRAJECTORY_ID": f"22acc552-2d12-472e-b3f4-e8c279c1180{n}",
+                "ANTIGRAVITY_SESSION_ID": f"sess-{n}",
+                "ANTIGRAVITY_CSRF_TOKEN": f"csrf-secret-token-{n}-abcdef123456",
+                "ANTIGRAVITY_LS_ADDRESS": f"127.0.0.1:4100{n}",
+                "ANTIGRAVITY_LS_VERSION": f"1.2.{n}",
+                "ANTIGRAVITY_APP_DATA_DIR": f"/tmp/agy-session-{n}",
+                "ANTIGRAVITY_PROJECT_ID": f"proj-{n}-a1b2c3d4e5f6a7b8c9d0",
+                "ANTIGRAVITY_SOURCE_METADATA": f'{{"source":"orca","n":{n}}}',
+                "ANTIGRAVITY_AGENT": "1",
+                "ANTIGRAVITY_AGENTAPI_EXE": f"/opt/agy/{n}/agentapi",
+                "ORCA_AGY_LOGIN_DEFAULT": f"account-{n}",
+                "AGY_CLI_DISABLE_AUTO_UPDATE": str(n),
+                "AGY_UNIFIED_LOGIN": str(n),
+            }
+        before = runs()
+        a = launch(agy("1")); running(a)
+        b = launch(agy("2"))
+        ra, rb = done(a), done(b)
+        assert ra[1] == rb[1] == "saida-sessao-agy\n" and "igual ao job" in rb[2] and runs() == before + 1, (ra, rb, runs())
+        later = done(launch(agy("3")))
+        assert "reaproveitando" in later[2] and runs() == before + 1, (later, runs())
+        for name in ("AGY_LLM_GATEWAY_API_KEY", "ANTIGRAVITY_CUSTOM_FLAG"):
+            cur = runs()
+            r = done(launch({**agy("4"), name: "valor-do-pedido"}))
+            assert "reaproveitando" not in r[2] and runs() == cur + 1, (name, r, runs())
+    check("variáveis de sessão do Antigravity não separam pedidos iguais; as do pedido separam", antigravity_session)
+
     def own_config_dir():  # o que o próprio pedido exporta continua separando
         before = runs()
         r = done(launch({**session("4"), "CLAUDE_CONFIG_DIR": "/conta-do-teste"}))

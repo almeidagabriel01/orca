@@ -90,6 +90,40 @@ exec sleep 60
         assert s["request_env"]({**base, "ANTHROPIC_API_KEY": "abcdef"}, base)[1] == "ANTHROPIC_API_KEY"
     check("variável do agente e do Orca não segura o job; a do teste e o segredo seguem valendo", agent_settings)
 
+    def antigravity_session():  # variáveis de sessão/runtime do Antigravity não viajam nem seguram o job
+        agy = {
+            "ANTIGRAVITY_CONVERSATION_ID": "76acc552-2d12-472e-b3f4-e8c279c11806",
+            "ANTIGRAVITY_ROOT_CONVERSATION_ID": "11acc552-2d12-472e-b3f4-e8c279c11806",
+            "ANTIGRAVITY_TRAJECTORY_ID": "22acc552-2d12-472e-b3f4-e8c279c11806",
+            "ANTIGRAVITY_SESSION_ID": "33acc552-2d12-472e-b3f4-e8c279c11806",
+            "ANTIGRAVITY_CSRF_TOKEN": "csrf-secret-99887766554433221100",
+            "ANTIGRAVITY_LS_ADDRESS": "127.0.0.1:41999",
+            "ANTIGRAVITY_LS_VERSION": "1.2.3",
+            "ANTIGRAVITY_APP_DATA_DIR": "/home/user/.config/orca/agy-sessions/b6ec5a60395f297ad5ea7f397bbe0c9e",
+            "ANTIGRAVITY_PROJECT_ID": "proj-a1b2c3d4e5f6a7b8c9d0e1f2",
+            "ANTIGRAVITY_SOURCE_METADATA": '{"origin":"orca"}',
+            "ANTIGRAVITY_AGENT": "1",
+            "ANTIGRAVITY_AGENTAPI_EXE": "/opt/agy/agentapi",
+            "ORCA_AGY_LOGIN_DEFAULT": "1",
+            "AGY_CLI_DISABLE_AUTO_UPDATE": "1",
+            "AGY_UNIFIED_LOGIN": "1",
+        }
+        s = runpy.run_path(str(SCRIPT))
+        assert s["request_env"]({**base, **agy}, base) == ({}, None), s["request_env"]({**base, **agy}, base)
+        assert s["env_digest"]({**base, **agy}) == s["env_digest"](base), "sessão do Antigravity mudou a chave"
+        for name, val in (("AGY_LLM_GATEWAY_API_KEY", SECRET), ("AGY_LLM_GATEWAY_URL", "https://gw.example.com"),
+                          ("ANTIGRAVITY_API_KEY", SECRET), ("ORCA_AGY_TOKEN", SECRET)):
+            assert s["request_env"]({**base, name: val}, base)[1] == name, name
+            assert s["env_digest"]({**base, name: val}) != s["env_digest"](base), name
+        assert s["request_env"]({**base, "ANTIGRAVITY_TEST_MODE": "fast"}, base) == ({"ANTIGRAVITY_TEST_MODE": "fast"}, None)
+        assert s["env_digest"]({**base, "ANTIGRAVITY_TEST_MODE": "fast"}) != s["env_digest"](base)
+        rc, out, err = moved(APP_MODE="agy", **agy)
+        assert (rc, out) == (0, "test onde=mac modo=agy token=\n"), (rc, out, err[-600:])
+        assert "csrf-secret-99887766554433221100" not in log.read_text()
+        why = stays("AGY_LLM_GATEWAY_API_KEY", AGY_LLM_GATEWAY_API_KEY=SECRET)
+        assert SECRET not in why, why
+    check("sessão do Antigravity vai ao Mac sem vazar; segredo e variável do pedido seguem protegidos", antigravity_session)
+
     def cites_measure():  # entra como comum aqui, mas não sai daqui
         p, row = subprocess.Popen([str(SCRIPT), "--no-dedupe", "sh", "cita.sh"], cwd=repo, env=base, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True), {}
         CHILDREN.append(p)

@@ -228,6 +228,7 @@ def main(t, part):
     def settled(): return until(lambda: not list((root / ".lixo").glob("*")) and all((g / "vh-own").exists() for g in root.glob("*/*/*/.git") if (g / "index").exists()), 10)
 
     def teto():
+        (state / "config/native.json").write_text(json.dumps({**native, "tune": {**native["tune"], "macMirrorIdleKeep": 0}}))  # teto total isolado do limite de ociosos por repo
         commit("grande.bin", os.urandom(2 << 20).hex()); git("-C", clone, "pull", "-q", repo, "main")
         key = many(5); one = int((root / key / "s0/origin/.git/vh-own").read_text())
         ok("o tamanho conta só o que apagar libera: os objetos ligados ao clone ficam fora", 4 <= one <= 5, one)

@@ -466,6 +466,12 @@ it.each([
   }
   expect(db.questions.getQuestion(message.id)?.told).toBe('unanswered')
   expect(mayWaitForUser(db, message.id)).toBe(mayWait)
+  if (end.startsWith('quits')) {
+    expect(agentTransitions.hasEnded(paneKey)).toBe(true)
+    // An agent without hooks opened later in the same pane.
+    title('⠋ Codex')
+    expect(agentTransitions.hasEnded(paneKey)).toBe(false)
+  }
 })
 
 /** A send the agent took, and where its turn stands now. */

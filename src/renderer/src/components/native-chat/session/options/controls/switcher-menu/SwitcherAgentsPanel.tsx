@@ -115,6 +115,7 @@ export function SwitcherAgentsPanel({
             >
               {item.icon ?? <SwitcherAgentIcon agent={item.agent} size={15} />}
               {item.label}
+              {item.custom?.checked ? <Check className="size-3.5" aria-hidden /> : null}
             </button>
             {item === claude && routerButton ? (
               <button

@@ -79,6 +79,8 @@ export function sameAgentPaneWorkspace(
 /** Track one phase per pane, preferring hook rows over hookless-agent titles. */
 export class AgentTransitionDetector {
   private readonly panes = new Map<string, TrackedPane>()
+  /** Panes whose last title, since any hook row, shows an agent. */
+  private readonly titledAgents = new Set<string>()
   // The first title for each PTY seeds state rather than reporting a transition.
   private readonly titlePanes = new Map<string, TitlePane>()
   /** In subscription order; `true` for a host-lists-only listener. */
@@ -147,6 +149,11 @@ export class AgentTransitionDetector {
       if (fact.kind === 'title' && !this.latestRow(paneKey)) {
         // Timer-cleared titles do not prove turn completion.
         const phase = fact.staleWorkingTitleClear ? 'rest' : titleAgentPhase(fact.rawTitle)
+        if (phase === 'rest') {
+          this.titledAgents.delete(paneKey)
+        } else {
+          this.titledAgents.add(paneKey)
+        }
         this.observeTitle(
           batch.ptyId,
           paneKey,
@@ -191,6 +198,7 @@ export class AgentTransitionDetector {
   private endTitlePane(paneKey: string): void {
     this.titlePanes.get(paneKey)?.releaseExit()
     this.titlePanes.delete(paneKey)
+    this.titledAgents.delete(paneKey)
     // Preserve hook-owned state after title tracking ends.
     if (!this.latestRow(paneKey)) {
       this.advance(paneKey, null, 'rest', this.deps.now(), () => null)
@@ -200,6 +208,7 @@ export class AgentTransitionDetector {
   private observe(paneKey: string, seed: boolean, paneMoved = false): void {
     const now = this.deps.now()
     const row = this.latestRow(paneKey)
+    this.titledAgents.delete(paneKey)
     const worktreeId = row
       ? resolveAgentStatusWorktreeId(row, { get: this.deps.resolveTabWorktreeId })
       : undefined
@@ -298,6 +307,9 @@ export class AgentTransitionDetector {
 
   /** The pane's agent quit to its shell, and no newer agent reported since. */
   hasEnded(paneKey: string): boolean {
+    if (this.titledAgents.has(paneKey)) {
+      return false
+    }
     const rows = this.store?.getStatusSnapshotForPane(paneKey) ?? []
     const newest = Math.max(...rows.map((row) => row.receivedAt))
     return rows.some((row) => row.receivedAt === newest && row.agentEnded)

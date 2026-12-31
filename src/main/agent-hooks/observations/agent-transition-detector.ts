@@ -149,11 +149,6 @@ export class AgentTransitionDetector {
       if (fact.kind === 'title' && !this.latestRow(paneKey)) {
         // Timer-cleared titles do not prove turn completion.
         const phase = fact.staleWorkingTitleClear ? 'rest' : titleAgentPhase(fact.rawTitle)
-        if (phase === 'rest') {
-          this.titledAgents.delete(paneKey)
-        } else {
-          this.titledAgents.add(paneKey)
-        }
         this.observeTitle(
           batch.ptyId,
           paneKey,
@@ -172,6 +167,7 @@ export class AgentTransitionDetector {
   ): void {
     const known = this.titlePanes.get(paneKey)
     if (known?.ptyId === ptyId) {
+      this.noteTitledAgent(paneKey, phase)
       this.advance(paneKey, workspace, phase, this.deps.now(), agentPhaseTransition)
       return
     }
@@ -179,6 +175,7 @@ export class AgentTransitionDetector {
     if (known) {
       this.endTitlePane(paneKey)
     }
+    this.noteTitledAgent(paneKey, phase)
     let exited = false
     const releaseExit = this.deps.subscribeToPtyExit(ptyId, () => {
       exited = true
@@ -193,6 +190,14 @@ export class AgentTransitionDetector {
     this.leaveIfMoved(paneKey, workspace, now)
     this.emit({ kind: 'seeded', paneKey, workspace, phase, at: now, fromTitle: true })
     this.track(paneKey, workspace, phase)
+  }
+
+  private noteTitledAgent(paneKey: string, phase: AgentPhase): void {
+    if (phase === 'rest') {
+      this.titledAgents.delete(paneKey)
+    } else {
+      this.titledAgents.add(paneKey)
+    }
   }
 
   private endTitlePane(paneKey: string): void {

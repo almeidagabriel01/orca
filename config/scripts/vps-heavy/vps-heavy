@@ -4066,7 +4066,7 @@ class Parts:  # o pacote que chega por várias conexões, cada uma no arquivo de
 try:
     t0 = time.time()
     with tarfile.open(fileobj=Parts() if q["parts"] else sys.stdin.buffer, mode="r|") as t: t.extractall(tmp)
-    net["getS"] = round(time.time() - t0, 2)
+    net["getS"] = round(time.time() - t0, 2); received = time.monotonic()
     if not os.path.isdir(os.path.join(mirror, ".git")):
         shutil.rmtree(mirror, ignore_errors=True)
         if clone and subprocess.run(["git", "clone", "-q", "--no-checkout", clone, mirror], stdout=2).returncode: shutil.rmtree(mirror, ignore_errors=True); clone = None  # sumiu ou está quebrado
@@ -4292,7 +4292,7 @@ for p in reversed(list(alive)):
     mb = own(p); mb = avg if mb is None else mb
     if p != home and (drop(p) or not os.path.exists(p)): alive.remove(p); used -= mb  # não existe: outra limpeza tirou
 fit = cap // avg if avg else 2 * slots  # sem tamanho medido (ou 0 MB): um rodando e o sucessor por vaga
-print(json.dumps({"keep": max(1, min(2 * slots or fit, fit)), "alive": [os.path.relpath(p, root) for p in alive], "installS": int(spent), "home": os.path.expanduser("~"), **net}))
+print(json.dumps({"keep": max(1, min(2 * slots or fit, fit)), "alive": [os.path.relpath(p, root) for p in alive], "installS": int(spent), "getAgeS": time.monotonic() - received, "home": os.path.expanduser("~"), **net}))
 print(mirror, flush=True)
 def measure(p):  # sem o que tem outro hardlink fora daqui nem, no APFS, o que é clone de outro arquivo
     import ctypes, struct
@@ -5445,6 +5445,9 @@ while b := os.read(0, 1 << 16):
     os.write(1, b"%d\n" % n)
 '''
 SEND_CONNS = 8  # no sshd padrão (MaxStartups 10), cabe com a conexão do preparo
+def record_send(net, bps, age=0):  # a instalação pode terminar depois de outro envio
+    at = time.time() - age
+    if at > net.get("vpsAt", 0): net.update(vps=int(bps), vpsAt=at)
 def send_count(size):
     limit = tune("macSplitKBps")
     if size < 2 << 20 or not limit: return 1
@@ -5546,7 +5549,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
           raise ValueError(prep_error(err.decode(errors="replace")) or f"código {rc}")
     except Dropped as e:
         PREP_WHY[0] = DROPPED if native_conf_or_def()["offload"] else MAC_OFF; sent, bps = e.args; setup = state_json("mac-setup.json")
-        if sent < size and bps >= 1: setup.setdefault("_net", {}).update(vps=int(bps), vpsAt=time.time()); save(f"{Q}/mac-setup.json", json.dumps(setup))
+        if sent < size and bps >= 1: record_send(setup.setdefault("_net", {}), bps); save(f"{Q}/mac-setup.json", json.dumps(setup))
         print(f"vps-heavy: {PREP_WHY[0]}; larguei o preparo no Mac, roda aqui", file=sys.stderr, flush=True)
         os.close(lock); return None
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
@@ -5565,7 +5568,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
     finally:
         if get is not None: os.close(get)
     setup = state_json("mac-setup.json"); net = setup.setdefault("_net", {})
-    if size >= 1 << 20 and auto.get("getS"): net.update(vps=int(size / max(auto["getS"], 0.1)), vpsAt=time.time())  # envio pequeno não mede a rede
+    if size >= 1 << 20 and auto.get("getS"): record_send(net, size / max(auto["getS"], 0.1), auto["getAgeS"])  # envio pequeno não mede a rede
     if src.get("base") and (src.get("missB") or 0) >= 1 << 20 and auto.get("originS"): net["origin"] = int(src["missB"] / max(auto["originS"], 0.1))
     for k, v in setup.items():  # apagado lá: não serve mais de espelho livre, mas o tempo medido fica
         if "/" in k and "alive" in auto and k not in auto["alive"] and v.get("at", 0) < t0: v["gone"] = True; v.pop("head", None)

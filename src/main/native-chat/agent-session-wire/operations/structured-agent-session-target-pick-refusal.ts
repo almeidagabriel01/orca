@@ -23,7 +23,7 @@ export async function refuseUnsupportedTargetPick(
   target: StructuredAgentSessionTargetSelection
 ) {
   const targetAgentId = target.agent
-  const approvalRefusal = queuedPickApprovalRefusal(targetAgentId, record)
+  const approvalRefusal = queuedPickApprovalRefusal(deps.agents, targetAgentId, record)
   if (approvalRefusal) {
     return refuse(
       'agent_session_operation_invalid',

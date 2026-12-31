@@ -1,13 +1,14 @@
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 
-export type FeatureWallUsageProviderConnection = {
+type FeatureWallUsageProviderConnection = {
   connected: boolean
   label: string
 }
 
-export function hasFeatureWallProviderUsageTracking(provider: ProviderRateLimits | null): boolean {
+function hasFeatureWallProviderUsageTracking(provider: ProviderRateLimits | null): boolean {
   if (!provider) {
     return false
   }
@@ -21,6 +22,7 @@ export function hasFeatureWallProviderUsageTracking(provider: ProviderRateLimits
 
 export function getFeatureWallUsageProviderConnection(
   args: {
+    agent: 'claude' | 'codex'
     managedAccountCount: number | undefined
     provider: ProviderRateLimits | null
   },
@@ -43,9 +45,7 @@ export function getFeatureWallUsageProviderConnection(
       label: t(
         'auto.components.feature.wall.feature.wall.usage.tracking.00087eecb2',
         'Connected · {{value0}}',
-        {
-          value0: t('accounts.ownLogin', "This computer's login")
-        }
+        { value0: cliLoginLabel(args.agent, t) }
       )
     }
   }

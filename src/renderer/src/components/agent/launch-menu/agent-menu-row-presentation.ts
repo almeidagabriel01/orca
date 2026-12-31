@@ -2,7 +2,7 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { chatUnavailableLabel } from '@/lib/agent-session/launch/routing/chat-unavailable-label'
-import type { NewTabAgentMenuRow } from '../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
+import type { NewTabAgentMenuRow } from '#shared/agent-launch/picker/agent-launch-picker-rows'
 
 export { chatUnavailableLabel }
 

@@ -1,12 +1,12 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
-import type { AgentSessionContinuationRequest } from '../../../../shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
 import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
 import type { ProjectHostSetup } from '#shared/project/project-types'
 import type { PublicKnownRuntimeEnvironment } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { getRuntimeAgentInventoryKey } from '@/store/slices/agent-inventory/runtime-agent-inventory-key'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import type { Worktree } from '../../../../shared/worktree/types'
+import type { Repo } from '#shared/repository/repo-types'
+import type { Worktree } from '#shared/worktree/types'
 import { AgentSessionContinuationDialog } from './AgentSessionContinuationDialog'
 
 const repo: Repo = {

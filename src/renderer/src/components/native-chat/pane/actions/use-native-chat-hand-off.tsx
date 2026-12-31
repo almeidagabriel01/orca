@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { withTimeout } from '../../../../../../shared/concurrency/promise-timeout-fallback'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import {
   createContext,
   useCallback,
@@ -14,20 +14,20 @@ import type { ReactNode } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { structuredChatTabById } from '@/lib/agent-session/tab-identity/structured-chat-tab-index'
 import { useStructuredChatTabNaming } from '@/runtime/native-chat/naming/structured-conversation-name'
-import { structuredChatDisplayName } from '../../../../../../shared/agent-session/view/structured-chat-row-name'
+import { structuredChatDisplayName } from '#shared/agent-session/view/structured-chat-row-name'
 import { AgentSessionContinuationDialog } from '@/components/agent-session-continuation/AgentSessionContinuationDialog'
 import {
   markHandoffContinuedTo,
   openHandoffContinuation
 } from '@/lib/agent-session/launch/continuation/handoff-continued-on'
-import { buildAgentSessionContinuationPrompt } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
-import type { AgentSessionContinuationRequest } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
-import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
+import { buildAgentSessionContinuationPrompt } from '#shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { supportsStructuredAgentSessionContinuationContext } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support'
 import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
-import { buildAgentSessionHandoffContext } from '../../../../../../shared/native-chat/transcript/agent-session-handoff-context'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import { buildAgentSessionHandoffContext } from '#shared/native-chat/transcript/agent-session-handoff-context'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
 import { nativeChatHandOffWorkspace, showNativeChatHandOff } from './native-chat-hand-off-workspace'

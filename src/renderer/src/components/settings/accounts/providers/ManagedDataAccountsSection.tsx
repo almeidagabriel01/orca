@@ -1,18 +1,17 @@
 import { offersOpenCodeProviders } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Copy, RefreshCw } from 'lucide-react'
 import { DropdownMenuItem, DropdownMenuSeparator } from '../../../ui/dropdown-menu'
 import { AddAccountDropdown } from '../add-account-dropdown'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   ManagedDataAccountProvider,
-  ManagedDataAccountSummary,
-  ManagedDataAccountsState
-} from '../../../../../../shared/agent-accounts/managed-account-types'
-import { errorMessage } from '../../../../../../shared/errors/error-message'
+  ManagedDataAccountSummary
+} from '#shared/agent-accounts/managed-account-types'
+import { errorMessage } from '#shared/errors/error-message'
 import { isSupersededClipboardWriteError } from '@/lib/clipboard/clipboard-write-failure'
 import { Button } from '../../../ui/button'
 import {
@@ -32,6 +31,8 @@ import { ProviderNotInstalledNotice, useAgentCliPresence } from '../provider-not
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
 import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '#shared/agent-accounts/managed-account-display-names'
 import type { AccountsPanePaused } from '../accounts-pane-types'
+import { systemDefaultLabel } from '../system-default-label'
+import type { ManagedDataAccounts } from '../use-managed-data-accounts'
 import { SavedAccountList } from '../provider-account-list'
 
 function accountSearchText(account: ManagedDataAccountSummary): string {
@@ -42,11 +43,13 @@ export function ManagedDataAccountsSection({
   provider,
   target,
   hostLabel,
+  data,
   pausedAccounts
 }: {
   provider: ManagedDataAccountProvider
   target: RuntimeClientTarget
   hostLabel: string
+  data: ManagedDataAccounts
   /** Present only while automatic switching is on for this owner. */
   pausedAccounts?: AccountsPanePaused
 }): React.JSX.Element {
@@ -58,8 +61,9 @@ export function ManagedDataAccountsSection({
         ? t('auto.lib.agent.catalog.fc80296033', 'Devin')
         : t('auto.lib.agent.catalog.muse_label', 'Muse')
   const { query, match } = useAccountFilter(name)
-  const [state, setState] = useState<ManagedDataAccountsState | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const state = data.accounts[provider] ?? null
+  const [actionError, setActionError] = useState<string | null>(null)
+  const error = actionError ?? data.error
   const [pending, setPending] = useState<
     'refresh' | 'remove' | 'rename' | { select: string | null } | null
   >(null)
@@ -71,38 +75,11 @@ export function ManagedDataAccountsSection({
   const environmentId = target.kind === 'environment' ? target.environmentId : null
   const cli = useAgentCliPresence(target)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const requestTarget: RuntimeClientTarget = environmentId
-      ? { kind: 'environment', environmentId }
-      : { kind: 'local' }
-    void callRuntimeRpc(requestTarget, 'accounts.listData', undefined, {
-      signal: controller.signal
-    })
-      .then((snapshot) => {
-        if (!controller.signal.aborted) {
-          setState(snapshot[provider] ?? null)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(errorMessage(cause))
-        }
-      })
-    return () => controller.abort()
-  }, [provider, environmentId])
-
   async function refresh(): Promise<void> {
     setPending('refresh')
-    setError(null)
-    try {
-      const snapshot = await callRuntimeRpc(target, 'accounts.listData')
-      setState(snapshot[provider] ?? null)
-    } catch (cause) {
-      setError(errorMessage(cause))
-    } finally {
-      setPending(null)
-    }
+    setActionError(null)
+    await data.reload()
+    setPending(null)
   }
 
   async function mutate(
@@ -111,9 +88,10 @@ export function ManagedDataAccountsSection({
     label?: string
   ): Promise<void> {
     setPending(action === 'select' ? { select: accountId } : action)
-    setError(null)
+    setActionError(null)
     try {
-      setState(
+      data.apply(
+        provider,
         await callRuntimeRpc(target, `accounts.${action}Data`, {
           provider,
           accountId,
@@ -124,7 +102,7 @@ export function ManagedDataAccountsSection({
       if (provider === 'opencode' && action === 'remove') {
         await refresh()
         if (errorMessage(cause).includes("Another program is still using this account's files.")) {
-          setError(
+          setActionError(
             t(
               'accounts.managedData.removeFilesInUse',
               "Another program is still using this account's files. Close it, then try again."
@@ -133,7 +111,7 @@ export function ManagedDataAccountsSection({
           return
         }
       }
-      setError(errorMessage(cause))
+      setActionError(errorMessage(cause))
     } finally {
       setPending(null)
     }
@@ -141,7 +119,7 @@ export function ManagedDataAccountsSection({
 
   const command = `orca account add --agent ${provider}`
   // The host's own login shows its name, else "This computer's login", never "System default".
-  const ownLogin = t('accounts.ownLogin', "This computer's login")
+  const ownLogin = systemDefaultLabel(t)
   const system = state?.systemDefaultLabel ?? ownLogin
   const saved = state?.accounts ?? []
   const accounts = saved.map((account) => {
@@ -218,7 +196,7 @@ export function ManagedDataAccountsSection({
                 .then(() => setCopied(true))
                 .catch((cause: unknown) => {
                   if (!isSupersededClipboardWriteError(cause)) {
-                    setError(String(cause))
+                    setActionError(String(cause))
                   }
                 })
             }}
@@ -300,7 +278,7 @@ export function ManagedDataAccountsSection({
               onSelect={editing ? undefined : () => void mutate('select', account.id)}
               selecting={selecting === account.id}
               selectDisabled={busy || isActive}
-              actions={
+              menu={
                 <AccountRowMoreMenu
                   accountLabel={label}
                   t={t}
@@ -350,7 +328,7 @@ export function ManagedDataAccountsSection({
           }
           selecting={selecting === null}
           selectDisabled={busy || state.activeAccountId === null}
-          actions={
+          menu={
             <AccountRenameButton
               t={t}
               disabled={busy}

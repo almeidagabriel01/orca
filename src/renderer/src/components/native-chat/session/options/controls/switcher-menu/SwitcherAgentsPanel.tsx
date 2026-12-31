@@ -10,7 +10,12 @@ import { SwitcherAgentIcon } from './SwitcherAgentIcon'
 import { repeatedAccountNames } from './switcher-account-search'
 import { useRevealCurrent } from './use-reveal-current'
 
-export type SwitcherAgent = { agent: string; label: string; disabledReason?: string }
+export type SwitcherAgent = {
+  agent: string
+  label: string
+  disabledReason?: string
+  icon?: React.ReactNode
+}
 
 /** Every agent by name, the open one over its accounts. In one column the names sit in a strip. */
 export function SwitcherAgentsPanel({
@@ -106,7 +111,7 @@ export function SwitcherAgentsPanel({
                 item.disabledReason && 'cursor-not-allowed opacity-50'
               )}
             >
-              <SwitcherAgentIcon agent={item.agent} size={15} />
+              {item.icon ?? <SwitcherAgentIcon agent={item.agent} size={15} />}
               {item.label}
             </button>
             {item === claude && routerButton ? (
@@ -157,7 +162,7 @@ export function SwitcherAgentsPanel({
                 )}
               >
                 <span className="flex w-5 shrink-0 justify-center">
-                  <SwitcherAgentIcon agent={item.agent} size={16} />
+                  {item.icon ?? <SwitcherAgentIcon agent={item.agent} size={16} />}
                 </span>
                 <span className={cn('max-w-[70%] shrink-0 truncate', isOpen && 'font-semibold')}>
                   {item.label}

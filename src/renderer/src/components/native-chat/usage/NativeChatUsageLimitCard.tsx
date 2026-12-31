@@ -6,13 +6,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { validResetAt } from '@/components/status-bar/usage/usage-reset-caption'
 import { NativeChatDockJoinedCardFrame } from '../pane/dock/native-chat-dock-joined-card'
-import type { NativeChatTextBlock } from '../../../../../shared/native-chat/native-chat-types'
-import type { AgentSessionFailureFact } from '../../../../../shared/agent-session/failures/agent-session-failure'
-import { agentSessionFailureSentence } from '../../../../../shared/agent-session/failures/agent-session-failure-words'
+import type { NativeChatTextBlock } from '#shared/native-chat/native-chat-types'
+import type { AgentSessionFailureFact } from '#shared/agent-session/failures/agent-session-failure'
+import { agentSessionFailureSentence } from '#shared/agent-session/failures/agent-session-failure-words'
 import {
   isUsageLimitResetToday,
   usageLimitModelFamily
-} from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
+} from '#shared/agent-session/failures/agent-session-usage-limit'
 import { sayAgentSessionFailureTranslated } from '@/lib/agent-session/failure-text/agent-session-failure-words-text'
 import { useNativeChatOrcaStopView } from '../messages/notices/native-chat-orca-stop-context'
 import { ProviderFrameRow } from '../messages/diagnostics/NativeChatProviderDetails'
@@ -41,7 +41,7 @@ const TOGGLE_COPY_KEY = 'components.native-chat.usageLimitActions.continueAtTogg
 
 type ScheduledAutoContinue = Extract<NativeChatUsageLimitAutoContinueState, { kind: 'scheduled' }>
 
-export type UsageLimitCardProps = {
+type UsageLimitCardProps = {
   block: NativeChatTextBlock
   failure: AgentSessionFailureFact
   agentName?: string
@@ -297,11 +297,16 @@ export function NativeChatUsageLimitCard({
     />
   )
   const autoContinueTool = !shownClockAuto ? null : autoSwitchButton ? (
-    <UsageLimitAutoSwitchButton auto={shownClockAuto} disabled={!actionable} />
+    <UsageLimitAutoSwitchButton
+      auto={shownClockAuto}
+      agent={actions?.agent}
+      disabled={!actionable}
+    />
   ) : switchAction && !showResumeMenu ? (
     <AutoContinueLabeledTool
       auto={shownClockAuto}
       autoTime={scheduled ? formatCardClock(scheduled.resetsAt, TOGGLE_COPY_KEY, true) : null}
+      agent={actions?.agent}
       disabled={!actionable}
     />
   ) : (
@@ -311,6 +316,7 @@ export function NativeChatUsageLimitCard({
       autoTime={cancelAutoTime ?? autoTime}
       ownResetTime={ownResetTime}
       canAutoSwitch={showResumeMenu}
+      agent={actions?.agent}
       disabled={!actionable}
       closing={closing}
       portalOwnerId={portalOwnerId}

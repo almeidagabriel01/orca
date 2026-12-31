@@ -6,7 +6,7 @@ import { dispatchWebRuntimeInitialTerminalBootstrap } from './web-runtime-initia
 import { isActiveSessionSubscriptionSelected } from '../subscriptions/active-session-subscription-selection'
 import { shouldApplyRecoveredWebSessionTabsSnapshot } from '../tracking/tracking'
 import { shouldBootstrapInitialWebRuntimeTerminal } from '../tracking/tracking-decisions'
-import type { RuntimeMobileSessionTabsResult } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type { RuntimeMobileSessionTabsResult } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { SessionTabsStreamEvent } from '../state'
 import { hasSplitLandingGroup } from '../../../store/slices/tabs/split-landing-groups'
 import { hasRecordIndependentRenderableTab } from '../../../store/slices/tabs/tabs-reconciliation'
@@ -16,7 +16,7 @@ import { isEmptyWorkspaceDefaultSurfacePending } from '@/lib/workspace/activatio
 import { openRemoteEmptyWorkspaceUserSurface } from '@/lib/workspace/activation/initial-surface/remote-empty-workspace-surface'
 import { userOpenedWorkspaceRecently } from '@/lib/workspace/activation/workspace-switch-user-act'
 import { awaitsWorktreeDeleteRetry } from '@/lib/workspace/activation/initial-surface/automatic-default-surface'
-import { isTeammateViewOwner } from '../../../../../shared/workspace/identity/teammate-view-owner-name'
+import { isTeammateViewOwner } from '#shared/workspace/identity/teammate-view-owner-name'
 
 type SessionTabsFrame = RuntimeMobileSessionTabsResult & { type: 'snapshot' | 'updated' }
 
@@ -27,7 +27,7 @@ type DeferredSeed = {
   runtimeId: string | undefined
 }
 
-export type InitialTerminalSeeder = {
+type InitialTerminalSeeder = {
   /** Whether an applied, fresh frame asks for the worktree's first terminal. */
   decide: (event: SessionTabsStreamEvent, firstHostAnswer: boolean) => boolean
   /** Records the latest applied frame's verdict; only an unselected worktree keeps it pending. */

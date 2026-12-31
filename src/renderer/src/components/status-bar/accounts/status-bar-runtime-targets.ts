@@ -2,13 +2,14 @@ import { accountDistroKey } from '#shared/agent-accounts/runtime-selection'
 import type {
   ProviderRateLimits,
   RateLimitRuntimeTarget
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import {
   isSameUsageSlot,
   readingSlot
 } from '#shared/agent-usage/rate-limits/account-usage-observations'
-import { resolveLocalAccountRuntimeTarget } from '../../../../../shared/agent-accounts/local-account-runtime'
-import { claudeInactiveUsageId } from '../../../../../shared/agent-accounts/claude/claude-system-default-usage'
+import { resolveLocalAccountRuntimeTarget } from '#shared/agent-accounts/local-account-runtime'
+import { claudeInactiveUsageId } from '#shared/agent-accounts/claude/claude-system-default-usage'
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { getRendererAppPlatform } from '../../../app-shell/platform/renderer-app-platform'
 import { translate } from '@/i18n/i18n'
 import { getHostRuntimeLabel } from '../../../lib/provider-accounts/account-runtime-label'
@@ -61,13 +62,11 @@ export function claudeRowUsageId(target: ClaudeStatusSwitchTarget): string | nul
 
 /** The host's own login by its name; a WSL distro's has no name this desktop knows. */
 export function getOwnLoginLabel(
+  agent: 'claude' | 'codex',
   name: string | undefined,
   target: CodexStatusRuntimeTarget
 ): string {
-  return (
-    (target.runtime === 'host' ? name : undefined) ??
-    translate('accounts.ownLogin', "This computer's login")
-  )
+  return (target.runtime === 'host' ? name : undefined) ?? cliLoginLabel(agent, translate)
 }
 
 /** The live reading and the listed account it names; unnamed (older hosts), the active account's. */

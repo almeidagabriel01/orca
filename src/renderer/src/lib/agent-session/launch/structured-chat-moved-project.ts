@@ -5,6 +5,7 @@ import type { Translate } from '@/i18n/use-translate'
 import type { AppState } from '@/store/types'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { readNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { nativeChatComposerDraftsLoaded } from '@/store/native-chat/drafts/native-chat-composer-draft-load'
 import { stageNativeChatDraftFile } from '@/store/native-chat/drafts/native-chat-draft-attachment-staging'
 import { userNamedFileAccess } from '@/lib/files/access/local-file-access'
 import { movedProjectForKey, wslMovedProjectOnHost } from '@/store/repos/wsl-moved-projects'
@@ -160,12 +161,17 @@ async function filesNamedInText(text: string): Promise<string[]> {
   return files.flat()
 }
 
-/** Moves a chat's unsent text and files into a new chat on another host; false once that one is closed. */
-export async function moveChatDraftToHost(
-  sessionId: string,
-  destination: { sessionId: string; worktreeId: string; executionHostId: ExecutionHostId }
+/** What stands in a chat's message box goes to the chat it continues as, on another host; false
+ *  when it stays in the old one. */
+export async function moveChatDraft(
+  destination: Parameters<typeof findStructuredLaunchTab>[0],
+  oldSessionId: string
 ): Promise<boolean> {
-  const oldScope = structuredAgentSessionDraftScopeKey(sessionId)
+  // A draft still being read would look empty here and be deleted once it is.
+  if (!(await nativeChatComposerDraftsLoaded())) {
+    return false
+  }
+  const oldScope = structuredAgentSessionDraftScopeKey(oldSessionId)
   const files = await filesNamedInText(readNativeChatComposerDraft(oldScope).text)
   // Closed while it started: the draft would land where nobody sees it.
   if (!findStructuredLaunchTab(destination)) {
@@ -228,7 +234,7 @@ export async function openMovedProjectChat({
       worktreeId: workspaceKey,
       executionHostId: hostId
     }
-    await moveChatDraftToHost(sessionId, destination)
+    await moveChatDraft(destination, sessionId)
   } finally {
     opening.delete(sessionId)
   }

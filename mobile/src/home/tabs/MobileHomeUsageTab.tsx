@@ -38,9 +38,10 @@ import { useHomeTabComputer } from './MobileHomeTabComputer'
 import { useHomeTabHost } from './home-tab-host'
 import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeader'
 import { mobileHomeUsageStylesSheet } from './mobile-home-usage-styles'
-import { getAccountDisplayName } from '../../../../src/shared/agent-accounts/managed-account-display-names'
-import { usageAfterReset } from '../../../../src/shared/agent-usage/display/usage-after-reset'
-import { getProviderDisplayName } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
+import { usageAfterReset } from '#shared/agent-usage/display/usage-after-reset'
+import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
 
 function formatUpdatedLabel(
   updatedAt: number | null,
@@ -271,12 +272,12 @@ function UsageCard(props: {
   const styles = useThemedStyles(mobileHomeUsageStylesSheet)
   const t = useMobileTranslation()
   const colors = useMobileColors()
-  const [pressed, setPressed] = useState(false)
   const { card } = props
   // Emails stay in Settings; a managed card shows the login's name only. Other providers carry their own update time.
   const title = !card.managedProvider
     ? getProviderDisplayName(card.provider)
-    : (getAccountDisplayName(card) ?? t('accounts.ownLogin', "This computer's login"))
+    : (getAccountDisplayName(card) ??
+      cliLoginLabel(card.provider === 'claude' ? 'claude' : 'codex', t))
   const subtitle = !card.managedProvider
     ? (formatUpdatedLabel(card.updatedAt, props.now, t) ?? null)
     : card.accountId === null
@@ -296,62 +297,62 @@ function UsageCard(props: {
         .filter(Boolean)
         .join(', ')}
       accessibilityHint={t('home.usage.openComputerAccountsHint', 'Opens this computer’s accounts')}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
       onPress={props.onPress}
     >
-      <Animated.View
-        style={[
-          styles.card,
-          props.separated && styles.cardSeparated,
-          pressFeedbackStyle('surface', pressed, {
-            fill: colors.translucentFill,
-            reduceMotion: props.reducedMotion
-          })
-        ]}
-      >
-        <View style={styles.head}>
-          <View style={styles.tile}>
-            <MobileAgentIcon agentId={card.provider} size={16} />
-          </View>
-          <View style={styles.headText}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text style={styles.cardSubtitle} numberOfLines={1}>
-                {subtitle}
+      {({ pressed }) => (
+        <Animated.View
+          style={[
+            styles.card,
+            props.separated && styles.cardSeparated,
+            pressFeedbackStyle('surface', pressed, {
+              fill: colors.translucentFill,
+              reduceMotion: props.reducedMotion
+            })
+          ]}
+        >
+          <View style={styles.head}>
+            <View style={styles.tile}>
+              <MobileAgentIcon agentId={card.provider} size={16} />
+            </View>
+            <View style={styles.headText}>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {title}
               </Text>
+              {subtitle ? (
+                <Text style={styles.cardSubtitle} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+            {card.active ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{t('home.usage.active', 'Active')}</Text>
+              </View>
             ) : null}
           </View>
-          {card.active ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{t('home.usage.active', 'Active')}</Text>
+          {windows.map((windowRow) => (
+            <MobileHomeUsageMeter
+              key={windowRow.key}
+              label={windowRow.label}
+              limits={card.limits}
+              usageWindow={windowRow.window}
+              fetching={card.fetching}
+              wide={windowRow.wide}
+              now={props.now}
+              reducedMotion={props.reducedMotion}
+            />
+          ))}
+          {windows.length === 0 && card.limits?.prepaidBalance ? (
+            <ProviderBalanceRows balance={card.limits.prepaidBalance} />
+          ) : null}
+          {/* As on Accounts: a System default with no reading shows no error, only its hint. */}
+          {card.limits?.error && (card.metered || !card.managedProvider) ? (
+            <View style={styles.statusNote}>
+              <UsageStatusNote limits={card.limits} />
             </View>
           ) : null}
-        </View>
-        {windows.map((windowRow) => (
-          <MobileHomeUsageMeter
-            key={windowRow.key}
-            label={windowRow.label}
-            limits={card.limits}
-            usageWindow={windowRow.window}
-            fetching={card.fetching}
-            wide={windowRow.wide}
-            now={props.now}
-            reducedMotion={props.reducedMotion}
-          />
-        ))}
-        {windows.length === 0 && card.limits?.prepaidBalance ? (
-          <ProviderBalanceRows balance={card.limits.prepaidBalance} />
-        ) : null}
-        {/* As on Accounts: a System default with no reading shows no error, only its hint. */}
-        {card.limits?.error && (card.metered || !card.managedProvider) ? (
-          <View style={styles.statusNote}>
-            <UsageStatusNote limits={card.limits} />
-          </View>
-        ) : null}
-      </Animated.View>
+        </Animated.View>
+      )}
     </Pressable>
   )
 }

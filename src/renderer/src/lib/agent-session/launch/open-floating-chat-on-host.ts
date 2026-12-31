@@ -12,7 +12,7 @@ import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
 import { launchAgentInNewTabWithOutcome } from './new-tab/launch-agent-in-new-tab'
-import { moveChatDraftToHost } from './structured-chat-moved-project'
+import { moveChatDraft } from './structured-chat-moved-project'
 
 export type FloatingChatSource = {
   tabId: string
@@ -70,11 +70,14 @@ export async function openFloatingChatOnHost(
     if (draftHoldsServerFiles(source)) {
       return
     }
-    const moved = await moveChatDraftToHost(sessionId, {
-      sessionId: settled.sessionId,
-      worktreeId: FLOATING_TERMINAL_WORKTREE_ID,
-      executionHostId: hostId
-    })
+    const moved = await moveChatDraft(
+      {
+        sessionId: settled.sessionId,
+        worktreeId: FLOATING_TERMINAL_WORKTREE_ID,
+        executionHostId: hostId
+      },
+      sessionId
+    )
     const { unifiedTabsByWorktree, closeUnifiedTab } = useAppStore.getState()
     const oldTab = structuredChatTabById(
       unifiedTabsByWorktree,

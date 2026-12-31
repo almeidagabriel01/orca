@@ -30,6 +30,7 @@ import type {
 } from './journal/agent-session-journal-types'
 import type { AgentTurnOutcome } from '../agent-status/lifecycle/agent-turn-outcome'
 import type { AgentSessionRecord } from './lifecycle/agent-session-record'
+import type { AgentSessionMovedTo } from './lifecycle/agent-session-moved-to'
 import type { AgentProviderSessionMetadata } from './lifecycle/agent-session-resume'
 import type { NativeChatSubagentEntry } from '../native-chat/native-chat-types'
 import type { AgentSessionStatusOptionFields } from './lifecycle/accounts/agent-session-status-account-fields'
@@ -136,6 +137,8 @@ export type AgentSessionHistoryPage = {
   /** Names the subagents with rows on the page whose roster row is older than it; bounded.
    *  Absent from older hosts, and when every such roster row is on the page. */
   subagentRoster?: AgentSessionSubagentRosterEntry[]
+  /** The latest people who asked through a chat app, by id as tagged; bounded. Absent from older hosts. */
+  askers?: { id: string; name?: string }[]
   /** As of the page's read; a client applies it only from a page that replaces its state. */
   latestTurn?: AgentSessionLatestTurn | null
 } & AgentSessionCurrentWorkFields
@@ -309,6 +312,13 @@ export type AgentSessionStatusSummary = AgentSessionPersonChoices & {
   /** Handed off to another host: the conversation goes on there and this chat no longer runs.
    *  Sent with `forkedFrom`; absent while it was not handed off, or from older hosts. */
   continuedTo?: AgentSessionRecord['continuedTo']
+  /** Where this chat went on another computer. */
+  movedTo?: AgentSessionMovedTo
+  /** The chat on another computer this one continues. */
+  movedFrom?: string
+  /** The host's record shows no name, turn, clear or rewind. Older hosts omit it, so its absence
+   *  does not prove use. */
+  unused?: true
   /** Why the host could not name this chat, kept in memory only while the chat still has the
    *  name the failed run would have replaced. Absent from older hosts; older clients ignore it. */
   namingError?: AgentSessionNamingError
@@ -336,7 +346,10 @@ export type AgentSessionConversationName = {
   namingError?: AgentSessionNamingError
   /** The chat's agent, so an older fork can title itself from an unnamed source no longer open. */
   agent?: AgentSessionStatusSummary['agent']
-} & Pick<AgentSessionStatusSummary, 'conversationNameSource' | 'forkedFrom' | 'continuedTo'>
+} & Pick<
+  AgentSessionStatusSummary,
+  'conversationNameSource' | 'forkedFrom' | 'continuedTo' | 'movedTo' | 'movedFrom' | 'unused'
+>
 
 /** Retain projections after child eviction; idle remains idle. Tabs decide list membership, never this feed. */
 export type AgentSessionStatusEvent =

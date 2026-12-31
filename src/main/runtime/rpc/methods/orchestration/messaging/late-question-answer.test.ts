@@ -270,7 +270,13 @@ it('continues the worker as its coordinator when the unanswered notice is still 
       workerAskNotices(
         runtime,
         'shell'
-      )({ messageId: questionId, taker: 'shell', kind: 'worker-ask', reachable: false })
+      )({
+        messageId: questionId,
+        taker: 'shell',
+        kind: 'worker-ask',
+        reachable: false,
+        takerStillReads: false
+      })
     ).toBe('told')
     await finish()
     await answer()
@@ -328,7 +334,13 @@ it('does not continue the worker for the unanswered notice alone', async () => {
     workerAskNotices(
       runtime,
       'shell'
-    )({ messageId: questionId, taker: 'shell', kind: 'worker-ask', reachable: false })
+    )({
+      messageId: questionId,
+      taker: 'shell',
+      kind: 'worker-ask',
+      reachable: false,
+      takerStillReads: false
+    })
     await finish()
 
     const runMail = `run:${db.dispatches.getDispatchContextById(dispatchId)?.run_id}`

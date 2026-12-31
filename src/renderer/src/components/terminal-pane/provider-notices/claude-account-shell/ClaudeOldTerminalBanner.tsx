@@ -9,7 +9,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
-import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
+import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import { paneClaudeTarget } from '../../host-state/terminal-pane-claude-target'
 import { useModalReturnFocus } from '@/lib/pane-manager/pane-focus/useModalReturnFocus'
 import { OldTerminalDialog } from '../terminal-upgrade/OldTerminalDialog'
@@ -106,8 +106,8 @@ export function ClaudeOldTerminalBanner({
       {openedBefore ? (
         <PaneTopWarningBanner
           title={t(
-            'terminal.claudeOldTerminalBanner.titleOwnLogin',
-            "This terminal was opened before Orca's Claude account update, so claude here uses this computer's own Claude login."
+            'terminal.claudeOldTerminalBanner.title',
+            "This terminal was opened before Orca's Claude account update, so claude here uses the Claude CLI login."
           )}
           body={
             <PaneBannerLearnMore
@@ -146,8 +146,8 @@ export function ClaudeOldTerminalBanner({
           'Orca now keeps each Claude account in its own folder, and claude in a new terminal follows the account you select.'
         )}
         cause={t(
-          'terminal.claudeOldTerminalBanner.dialogCauseOwnLogin',
-          "Terminals opened before this update don't, so claude here signs in with this computer's own Claude login. Open a new terminal to use the selected account."
+          'terminal.claudeOldTerminalBanner.dialogCause',
+          "Terminals opened before this update don't, so claude here signs in with the Claude CLI login. Open a new terminal to use the selected account."
         )}
         onOpenChange={(open) => {
           if (!open) {

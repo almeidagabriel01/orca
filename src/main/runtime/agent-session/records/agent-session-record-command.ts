@@ -8,16 +8,16 @@ import type {
   AgentSessionBotContextKeys,
   AgentSessionProviderConversationTitle,
   AgentSessionRecord
-} from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionOptionsReplacement } from '../../../../shared/agent-session/options/protocol/agent-session-options-replacement'
+} from '#shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionOptionsReplacement } from '#shared/agent-session/options/protocol/agent-session-options-replacement'
 import {
   cancelAgentSessionUsageLimitContinue,
   clearAgentSessionUsageLimitContinue,
   type UsageLimitContinueIdentity
-} from '../../../../shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
-import type { AgentSessionRewindRecord } from '../../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
-import { withEndedPooledRunPart } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
-import type { AgentSessionLastTurn } from '../../../../shared/agent-session/lifecycle/records/agent-session-last-turn'
+} from '#shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
+import type { AgentSessionRewindRecord } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind'
+import { withEndedPooledRunPart } from '#shared/agent-session/lifecycle/agent-session-run-placement'
+import type { AgentSessionLastTurn } from '#shared/agent-session/lifecycle/records/agent-session-last-turn'
 import type { AgentJournalCursor } from '#shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionContinuedTo } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import {

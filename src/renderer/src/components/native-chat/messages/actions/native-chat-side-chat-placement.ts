@@ -4,7 +4,7 @@ import { findStructuredLaunchTab } from '@/lib/agent-session/launch/structured-a
 import { afterPendingTab } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { useSideChatDockStore } from '../../../right-sidebar/side-chat/side-chat-dock-state'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 // Revealing a late side chat would yank the panel the user may already be reading.
 const SIDE_CHAT_REVEAL_MS = 5_000
@@ -13,7 +13,7 @@ const SIDE_CHAT_WATCH_MS = 60_000
 type SideChat = { sessionId: string; executionHostId: ExecutionHostId }
 
 /** One `/btw` request's claim on the screen, from Send until its side chat is docked. */
-export type NativeChatSideChatPlacement = {
+type NativeChatSideChatPlacement = {
   /** The side chat to dock once its tab is drawn; undefined when there is nothing to dock. */
   settle: (chat: SideChat | undefined) => void
 }

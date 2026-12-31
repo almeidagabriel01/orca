@@ -2,8 +2,8 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { admitFloatingWorkspaceHost } from '@/store/workspaces/floating/floating-workspace-host'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import {
   agentPickerFreshLaunchInputs,
@@ -16,6 +16,7 @@ import { createNonSecureContextUuid } from '../../../../../shared/identifiers/no
 import { rememberChosenModel } from '@/lib/agent-session/options/native-chat-session-option-settings-write'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { withShownTerminalEffort } from '@/components/agent/agent-picker-shown-effort'
 import { captureNativeChatComposerFocusIntent } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import {
   agentLaunchPromptOwnership,
@@ -138,7 +139,7 @@ export function useTabAgentMenuLaunch({
       const chosen =
         !nineRouterAgent && draft
           ? agentPickerFreshLaunchInputs(
-              draft,
+              pickerEntry ? withShownTerminalEffort(pickerEntry, draft) : draft,
               {
                 surface: row.kind === 'chat' ? 'chat' : 'terminal',
                 executionHostId: row.executionHostId

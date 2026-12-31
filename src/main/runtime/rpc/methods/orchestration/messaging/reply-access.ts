@@ -14,7 +14,7 @@ import { questionReminderId } from './question-reminder'
 import { getRemoteOwnedQuestion } from '../../../../orchestration/db/remote-owned/remote-dispatch-records'
 
 /** Who may answer: the helper a question was asked of, the Run's current consumer, or anyone for plain mail. */
-export type ReplyAccess =
+type ReplyAccess =
   | {
       kind: 'helper'
       original: MessageRow

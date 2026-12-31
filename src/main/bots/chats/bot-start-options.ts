@@ -1,20 +1,20 @@
 // The model and options a bot's new conversation starts on.
 import { customAcpAgentPermissionModes } from '#shared/acp/custom-acp-agents'
-import type { Bot } from '../../../shared/bot-types'
+import type { Bot } from '#shared/bot-types'
 import {
   newChatPermissionMode,
   newChatPermissionModeForSettings,
   type AgentChatPermissionChoice,
   type NewChatPermissionSettings
-} from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { botLaunchSeedOptions } from '../../../shared/bots/chats/bot-launch'
+} from '#shared/agent-launch/permissions/agent-chat-permission-mode'
+import { botLaunchSeedOptions } from '#shared/bots/chats/bot-launch'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { usableChatAccountChoice } from '../../claude-accounts/selection/claude-chat-account-choice'
 import {
   explicitStructuredLaunchSeedOptions,
   STRUCTURED_LAUNCH_SEED_OPTION_IDS
-} from '../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
-import { unpickedFastModeIsOff } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
+} from '#shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import { unpickedFastModeIsOff } from '#shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import { supportedStructuredSeedOptions } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 
 type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0]
@@ -72,7 +72,7 @@ export function botEffectivePermissionMode(
 }
 
 /** How a host's new chats start for a bot, its defaults included. */
-export type BotNewChatOptions = {
+type BotNewChatOptions = {
   launchOptions: (bot: Pick<Bot, 'agent' | 'launch'>) => Readonly<Record<string, string>>
   permissionMode: (bot: Pick<Bot, 'agent' | 'permissionMode'>) => string | undefined
 }
@@ -113,6 +113,7 @@ type ReusableChatStore = {
     permissionMode?: string
     options?: Readonly<Record<string, string>>
     accountChoice?: string
+    stagedTargetSelection?: { agent: string }
   } | null
 } | null
 
@@ -134,10 +135,12 @@ export function findReusableEmptyBotChat(
   tabbed: ReadonlySet<string>,
   store: ReusableChatStore,
   bot: Pick<Bot, 'agent' | 'launch' | 'permissionMode' | 'agentAccount'>,
-  reusable: (chatId: string) => boolean,
-  { launchOptions, permissionMode, fellBackToAsk }: ReusableBotChatOptions
+  reusable: (chatId: string, newChatId?: string) => boolean,
+  { launchOptions, permissionMode, fellBackToAsk }: ReusableBotChatOptions,
+  newChatId?: string
 ): string | null {
-  const expected = launchOptions(bot)
+  // A retry keeps its reserved chat even if the bot defaults or its staged agent changed.
+  const expected = newChatId ? null : launchOptions(bot)
   const expectedPermissionMode = permissionMode(bot)
   // Fork: a chat opened on another account than the bot's own is not this bot's empty chat.
   const account = botStartAccount(bot)[AGENT_CHAT_ACCOUNT_OPTION_ID]
@@ -150,9 +153,12 @@ export function findReusableEmptyBotChat(
         reusablePermissionMode(expectedPermissionMode, record.permissionMode, () =>
           fellBackToAsk(c.chatId)
         ) &&
-        botLaunchOptionsMatch(bot.agent, record.options, expected) &&
-        (account === undefined || record.accountChoice === account) &&
-        reusable(c.chatId)
+        // A staged pick moves the chat to another agent on its first message.
+        (expected === null ||
+          (!record.stagedTargetSelection &&
+            botLaunchOptionsMatch(bot.agent, record.options, expected) &&
+            (account === undefined || record.accountChoice === account))) &&
+        reusable(c.chatId, newChatId)
       )
     })?.chatId ?? null
   )

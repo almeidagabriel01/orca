@@ -9,7 +9,7 @@ import {
 import { FORK_RELEASE_REPO } from '#shared/updater/fork-release-repo'
 import { hasTrustedPackageManagerFor } from './linux-package-install-command'
 import { isLinuxRepoConfigured } from './linux-repo-detection'
-import type { LinuxRootPackageType } from '../../../shared/updater/update-status-types'
+import type { LinuxRootPackageType } from '#shared/updater/update-status-types'
 
 export type LinuxPackageType = LinuxRootPackageType | 'non-root' | 'unusable'
 

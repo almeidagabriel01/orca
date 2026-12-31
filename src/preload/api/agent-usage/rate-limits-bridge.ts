@@ -1,15 +1,16 @@
 import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
+import type { ShownCodexResetOffer } from '#shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { AccountUsageUpdate } from '../../../shared/agent-usage/rate-limits/rate-limit-usage-updates'
 import type {
   AntigravityTargetUsageRead,
-  CodexRateLimitResetResult,
   HeldTargetUsageLogins,
   RateLimitRuntimeTarget,
   RateLimitState,
   RuntimeTargetUsageProvider,
   TargetUsageReadProvider,
-  RuntimeTargetUsageRead
+  RuntimeTargetUsageRead,
+  ShownCodexResetResult
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { NineRouterUsage } from '#shared/nine-router/nine-router-contract'
 import type { UsageReadingsSnapshot } from '../../../shared/agent-usage/rate-limits/usage-readings-types'
@@ -24,8 +25,8 @@ export const rateLimitsApi = {
   refreshOnOwnerReturn: (): Promise<void> => ipcRenderer.invoke('rateLimits:refreshOnOwnerReturn'),
   refreshCodexForTarget: (target: RateLimitRuntimeTarget): Promise<RateLimitState> =>
     ipcRenderer.invoke('rateLimits:refreshCodexForTarget', target),
-  consumeCodexResetCredit: (): Promise<CodexRateLimitResetResult> =>
-    ipcRenderer.invoke('rateLimits:consumeCodexResetCredit'),
+  consumeCodexResetCredit: (shown: ShownCodexResetOffer | null): Promise<ShownCodexResetResult> =>
+    ipcRenderer.invoke('rateLimits:consumeCodexResetCredit', shown),
   refreshClaudeForTarget: (target: RateLimitRuntimeTarget): Promise<RateLimitState> =>
     ipcRenderer.invoke('rateLimits:refreshClaudeForTarget', target),
   fetchInactiveClaudeAccounts: (nativeChatPreview?: boolean, force?: boolean): Promise<void> =>

@@ -1,4 +1,4 @@
-import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 import { resolveWorkspaceDirectories } from '@/lib/workspace/paths/workspace-directory'
 import type { WorkspaceDirectoryState } from '@/lib/workspace/paths/workspace-directory'
 import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
@@ -6,7 +6,7 @@ import { firstRegisteredStructuredChatTab } from '@/lib/agent-session/tab-identi
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import type { StructuredSessionLaunchDirectory } from '@/store/slices/agent-status/structured-sessions/structured-session-launch-directories'
 
 type NativeChatDirectoryTab = {
@@ -22,7 +22,7 @@ export type NativeChatTabDirectoryState = WorkspaceDirectoryState & {
   structuredSessionLaunchDirectoryByTabId?: Record<string, StructuredSessionLaunchDirectory>
 }
 
-export type NativeChatTabDirectoryResolution =
+type NativeChatTabDirectoryResolution =
   | { status: 'resolved'; directory: string; taskFolderRoot: string | null }
   /** A floating structured chat whose pinned folder the status feed has not delivered yet. */
   | { status: 'awaiting-pin' }

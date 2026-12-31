@@ -114,6 +114,9 @@ export const readAntigravityAccountUsage: SessionAccountUsageReader = async ({
   }
   const current = vault?.currentAccount
   if (!vault || guest) {
+    if (method === 'oauth-business') {
+      return unavailable({ kind: 'billing', method, email: current?.email ?? undefined })
+    }
     return unavailable(
       current?.email
         ? { kind: 'shared', email: current.email }

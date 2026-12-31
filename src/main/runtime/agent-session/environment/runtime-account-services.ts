@@ -5,9 +5,9 @@ import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState,
   ManagedDataAccountsState
-} from '../../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
-import type { RateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { RateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-types'
 
 export type RuntimeAccountServices = {
   claudeAccounts: ClaudeAccountService

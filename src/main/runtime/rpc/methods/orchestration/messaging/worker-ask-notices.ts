@@ -42,7 +42,9 @@ export function workerAskNoticeText(runId: string, why: string): string {
       ? 'Your question was removed before your coordinator read it.'
       : why === 'no-reader'
         ? `No one coordinates Run ${runId} now, so no one is reading your question.`
-        : 'Your coordinator has not answered your question.'
+        : why === 'turn-ended'
+          ? "Your coordinator's turn ended without an answer to your question; it may be asking the user."
+          : 'Your coordinator has not answered your question.'
   return `${what} Do not decide it yourself or act on it. Tell your owner here that you are waiting on this decision, then end your turn and wait. An answer still reaches you.`
 }
 
@@ -70,7 +72,7 @@ export function workerAskNotices(
 ): QuestionNoticeWriter {
   const db = runtime.parts.orchestration.getOrchestrationDb()
   const dropped = taker.startsWith('dropped:') ? taker.slice('dropped:'.length) : null
-  return ({ messageId, reachable, gone }) => {
+  return ({ messageId, reachable, gone, takerStillReads }) => {
     const question = db.questions.getQuestionRaw(messageId)
     if (question?.status !== 'pending' || question.told !== null) {
       return 'told'
@@ -95,7 +97,8 @@ export function workerAskNotices(
     if (cloud) {
       return 'told'
     }
-    const body = workerAskNoticeText(question.run_id, dropped ?? 'unanswered')
+    const why = dropped ?? (takerStillReads ? 'turn-ended' : 'unanswered')
+    const body = workerAskNoticeText(question.run_id, why)
     const notice = {
       from: `run:${question.run_id}`,
       subject: 'Re: Question',

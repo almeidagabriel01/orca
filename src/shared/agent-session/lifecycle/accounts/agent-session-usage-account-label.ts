@@ -4,19 +4,24 @@ import {
   getAccountDisplayName,
   getOptionalEmailAccountInlineLabel
 } from '../../../agent-accounts/managed-account-display-names'
+import { cliLoginLabel } from '../../../agent-accounts/cli-login-label'
 import type { AgentSessionUsageAccount } from './agent-session-account-usage'
 
 export function agentSessionUsageAccountLabel(
   account: AgentSessionUsageAccount,
-  t: (key: string, fallback: string) => string,
+  t: (key: string, fallback: string, values?: Record<string, unknown>) => string,
   provider = 'codex'
 ): string {
   switch (account.kind) {
     case 'system': {
+      const system =
+        provider === 'claude' || provider === 'codex'
+          ? cliLoginLabel(provider, t)
+          : t('auto.components.status.bar.StatusBar.c676918adc', 'System default')
       // Fork: a global nickname names the system login; otherwise upstream's label.
-      const system = t('auto.components.status.bar.StatusBar.c676918adc', 'System default')
-      const email = account.email
-      return account.displayName?.trim() || (email ? `${system} · ${email}` : system)
+      return (
+        account.displayName?.trim() || (account.email ? `${system} · ${account.email}` : system)
+      )
     }
     case 'managed':
       return (

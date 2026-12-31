@@ -1,15 +1,15 @@
 import { isValidCustomAcpAgentId } from '#shared/acp/custom-acp-agents'
 import type { ResumeInvocation } from './resume-invocations'
-import type { StructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
-import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import type { StructuredAgentId } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { parseWslUncPath } from '#shared/file-access/wsl-paths'
+import type { AgentSessionConversationView } from '#shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { agentSessionHandedOff } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
-import { isCursorAcpSessionStorePath } from '../../../shared/ai-vault/session-display/cursor-acp-session-path'
+import { isCursorAcpSessionStorePath } from '#shared/ai-vault/session-display/cursor-acp-session-path'
 import {
   isOrcaJournalSessionPath,
   splitOrcaJournalSessionPath
-} from '../../../shared/ai-vault/session-display/orca-journal-session-path'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+} from '#shared/ai-vault/session-display/orca-journal-session-path'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import {
   STRUCTURED_AGENT_RUNTIME_METADATA,
   structuredAgentRuntimeMetadata

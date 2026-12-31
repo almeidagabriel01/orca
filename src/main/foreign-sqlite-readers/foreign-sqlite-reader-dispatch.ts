@@ -15,7 +15,7 @@ import { readCodexThreadGoalStatus } from './readers/codex-thread-goal-status'
 import { readCodexStateDbBackfillInWorker } from './readers/codex-state-db-backfill'
 import { readCodexStateDbIndexedThreads } from '../codex/history/index/codex-state-db'
 import { readHermesSubagents } from './readers/hermes-subagents'
-import { errorMessage } from '../../shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 
 /** Structured-clone requests may carry unknown kinds despite the static type. */
 export function handleForeignSqliteReaderRequest(
@@ -94,7 +94,7 @@ export function handleForeignSqliteReaderRequest(
       case 'browserHistory': {
         const result = readHistoryForImport(request)
         const value =
-          request.installed?.purpose === 'preview' ? browserHistoryCountResult(result) : result
+          request.scope?.purpose === 'preview' ? browserHistoryCountResult(result) : result
         return { id, ok: true, value }
       }
       case 'hermesSubagents':

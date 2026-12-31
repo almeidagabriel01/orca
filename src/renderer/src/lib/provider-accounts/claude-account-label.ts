@@ -2,14 +2,15 @@ import {
   getAccountDisplayName,
   getClaudeOrganizationLabel,
   getSystemDefaultDisplayName
-} from '../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type {
   ClaudeManagedAccountSummary,
   ClaudeMismatchedFolderLogin,
   ClaudeRateLimitAccountsState
-} from '../../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 
 /** Format a mismatched folder login for warning copy. */
 export function formatClaudeMismatchedLogin(
@@ -52,9 +53,7 @@ export function getClaudeAccountLabel(
   accountId: string | null | undefined
 ): string {
   if (accountId == null) {
-    return (
-      getSystemDefaultDisplayName(state) ?? translate('accounts.ownLogin', "This computer's login")
-    )
+    return getSystemDefaultDisplayName(state) ?? cliLoginLabel('claude', translate)
   }
   const account = state.accounts.find((entry) => entry.id === accountId)
   return (

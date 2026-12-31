@@ -1,6 +1,6 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { workerDockClearable } from '../../../../../../../shared/orchestration/dock/worker-dock'
+import { workerDockClearable } from '#shared/orchestration/dock/worker-dock'
 import type { WorkerDockRowActionKind, WorkerDockRowView } from './WorkerDockRow'
 import { workerDockRowTitle } from './worker-dock-row-words'
 import type { WorkerDockExpandedDetail } from './worker-dock-open'
@@ -47,7 +47,7 @@ import {
 } from './WorkerDockPill'
 import { useWorkerDockHoverIntent, useWorkerDockPresence } from './use-worker-dock-popover'
 import { useWorkerChipPlacement } from './worker-chip-slot'
-import type { WorkerDockElsewhereEntry } from '../../../../../../../shared/orchestration/dock/worker-dock'
+import type { WorkerDockElsewhereEntry } from '#shared/orchestration/dock/worker-dock'
 import { useWorkerDockElsewhere, workerDockElsewhereChip } from './WorkerDockElsewhereRows'
 
 type Identity = WorkerDockIdentity & { dismissKey?: string }

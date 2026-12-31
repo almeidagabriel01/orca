@@ -1,8 +1,8 @@
 import {
   agentSessionForkSourceSavedName,
   agentSessionShownName
-} from '../../../../../shared/agent-session/conversation-naming/agent-session-fork-name'
-import type { AgentSessionConversationName } from '../../../../../shared/agent-session/agent-session-wire'
+} from '#shared/agent-session/conversation-naming/agent-session-fork-name'
+import type { AgentSessionConversationName } from '#shared/agent-session/agent-session-wire'
 import { isNativeChatSideChat, nativeChatSideChatTitle } from './native-chat-side-chat-marker'
 import type { StructuredAgentSessionStatusFeedOwner } from '../status/structured-agent-session-status-feed'
 

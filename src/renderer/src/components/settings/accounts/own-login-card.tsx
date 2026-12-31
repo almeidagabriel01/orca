@@ -6,59 +6,38 @@ import {
   renderAccountNameInput
 } from './account-name-field'
 import { renamingAccountKey } from './account-rename-runner'
-import { AccountCard, AccountCardTag } from './account-card'
+import { AccountCard } from './account-card'
 
-/** The host login's card: its name (never "System default") or the editor, a default tag, and the pencil. */
+/** The CLI login's card plus the rename pencil and inline name editor. */
 export function OwnLoginCard({
   model,
   target,
   account,
-  name,
-  active,
-  disabled,
   canRename,
-  onSelect,
-  attention,
-  detail,
   card,
   t
 }: {
   model: AccountsPaneSectionModel
   target: RenameAccountTarget
   account: { displayName?: string | null; email?: string | null }
-  name: string | undefined
-  active: boolean
-  disabled: boolean
   canRename: boolean
-  /** Absent when selecting cannot help, such as a login that needs a sign-in. */
-  onSelect?: () => void
-  attention?: boolean | string
-  detail: React.ReactNode
-  /** Upstream card extras: accessible label, switching spinner, usage and its details. */
-  card?: Pick<React.ComponentProps<typeof AccountCard>, 'label' | 'selecting' | 'info' | 'usage'>
+  card: React.ComponentProps<typeof AccountCard>
   t: Translate
 }): React.JSX.Element {
   const editing = isEditingAccountName(model, target)
+  const pending = model.renamingAccountKeys.has(renamingAccountKey(target))
   return (
     <AccountCard
       {...card}
-      title={
-        editing
-          ? renderAccountNameInput(model, target, account, t)
-          : (name ?? t('accounts.ownLogin', "This computer's login"))
-      }
-      tags={<AccountCardTag tone="runtime">{t('accounts.defaultBadge', 'default')}</AccountCardTag>}
-      active={active}
-      attention={attention}
-      detail={detail}
-      onSelect={editing ? undefined : onSelect}
-      selectDisabled={disabled}
+      title={editing ? renderAccountNameInput(model, target, account, t) : card.title}
       editing={editing}
-      actions={
+      renaming={pending}
+      onSelect={editing ? undefined : card.onSelect}
+      menu={
         canRename ? (
           <AccountRenameButton
             t={t}
-            pending={model.renamingAccountKeys.has(renamingAccountKey(target))}
+            pending={pending}
             onRename={() => model.setEditingNameKey(renamingAccountKey(target))}
           />
         ) : undefined

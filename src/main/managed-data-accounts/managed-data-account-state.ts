@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import type { ManagedDataAccountsState } from '#shared/agent-accounts/managed-account-types'
 
 /** `accounts.json` for one provider; `signedOutAt` is set only after Orca saw a sign-in fail. */

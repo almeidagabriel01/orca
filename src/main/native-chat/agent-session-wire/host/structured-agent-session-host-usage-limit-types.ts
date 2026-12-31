@@ -9,7 +9,7 @@ import type {
 } from '../recovery/structured-agent-session-usage-limit-account-types'
 
 export type StructuredAgentSessionUsageLimitAutoContinue = UsageLimitAccountSwitching & {
-  isEnabled: () => boolean
+  isEnabled: (provider?: string) => boolean
   isAccountSwitchingEnabled?: () => boolean
   subscribe: (changed: () => void) => () => void
   isWorkspaceAsleep: (id: string, host?: ExecutionHostId, awake?: boolean) => boolean
@@ -42,7 +42,7 @@ export type StructuredAgentSessionUsageLimitAutoContinue = UsageLimitAccountSwit
   /** Earliest reset among other cooling-down accounts when switching is on. */
   earliestSwitchResetAt?: (r: AgentSessionRecord, now: number, at?: number) => number | undefined
   /** Whether automatic account switching is currently enabled on this host. */
-  isAutomaticAccountSwitchingOn?: () => boolean
+  isAutomaticAccountSwitchingOn?: (provider?: string) => boolean
   /** Lowers a provider's switch floor if needed so the user's explicit switch pick covers this cut. */
   allowSwitchForCut?: (provider: string | undefined, turnEndedAt?: number) => void
   /** True when a chat belongs to a scheduled automation run already replaced by a newer run. */

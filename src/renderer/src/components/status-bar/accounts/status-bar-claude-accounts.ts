@@ -2,15 +2,15 @@ import type { ClaudeAccountSettings } from '@/runtime/provider-accounts/observat
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
-} from '../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
 import {
   resolveRuntimeSelection as resolveClaudeRuntimeSelection,
   accountDistroKey as claudeAccountDistroKey
 } from '#shared/agent-accounts/runtime-selection'
-import { claudeAccountIdentityKey } from '../../../../../shared/claude-account-identity'
-import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import { claudeAccountIdentityKey } from '#shared/claude-account-identity'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
 import { accountAliasGroups } from '#shared/agent-accounts/account-aliases'
 import { translate } from '@/i18n/i18n'
 import {
@@ -149,7 +149,7 @@ export function buildClaudeStatusSwitchGroups(
       targets: [
         {
           id: null,
-          label: getOwnLoginLabel(getSystemDefaultDisplayName(state), target),
+          label: getOwnLoginLabel('claude', getSystemDefaultDisplayName(state), target),
           active: activeId === null,
           runtimeTarget: target
         },

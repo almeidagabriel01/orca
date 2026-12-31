@@ -19,7 +19,7 @@ function horizontalChrome(element: Element | null): number {
 }
 
 /** Reads only the area's width, constant chrome and the hidden measuring row: never what the layout choice renders. */
-export function readUsageRowWidths(area: HTMLElement): UsageRowWidths {
+function readUsageRowWidths(area: HTMLElement): UsageRowWidths {
   const trigger = area.querySelector('[data-usage-trigger]')
   const refresh = area.querySelector('[data-usage-refresh]')
   // Why: the 9router summary chip sits outside the folding chips, so its width is not theirs to use.

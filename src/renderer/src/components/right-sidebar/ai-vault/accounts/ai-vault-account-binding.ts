@@ -1,7 +1,8 @@
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import { isLegacyAgentSessionAccountHome } from '../../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { normalizeRuntimePathForComparison } from '../../../../../../shared/file-access/cross-platform-path'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
+import { isLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import { translate } from '@/i18n/i18n'
 
 export type SessionAccountSource = Pick<
@@ -10,9 +11,7 @@ export type SessionAccountSource = Pick<
 >
 export type NativeAccountBinding = { kind: 'claude' | 'codex'; scope: string; path: string }
 export type AccountBinding = NativeAccountBinding | { kind: 'opencode'; id: string }
-export type SessionAccountBinding =
-  | { key: string; binding: AccountBinding }
-  | { value: string | null }
+type SessionAccountBinding = { key: string; binding: AccountBinding } | { value: string | null }
 
 export function accountRuntimeScope(runtime?: 'host' | 'wsl', distro?: string | null): string {
   return runtime === 'wsl' ? `wsl:${distro?.toLowerCase() ?? ''}` : 'host'
@@ -23,7 +22,11 @@ export function sessionAccountBinding(session: SessionAccountSource): SessionAcc
     return { value: null }
   }
   const home = session.accountHome
-  const defaultValue = () => translate('accounts.ownLogin', "This computer's login")
+  const agent: string = session.agent
+  const defaultValue = () =>
+    agent === 'claude' || agent === 'codex'
+      ? cliLoginLabel(agent, translate)
+      : translate('accounts.ownLogin', "This computer's login")
   if (home === null) {
     return { value: defaultValue() }
   }

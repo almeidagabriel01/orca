@@ -5,7 +5,7 @@ import {
   type NativeChatInheritedHistory
 } from '../actions/native-chat-fork-context'
 import { NativeChatNoticeRow } from './NativeChatNoticeRow'
-import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
+import type { NativeChatTextBlock } from '#shared/native-chat/native-chat-types'
 
 const open = (): void => {}
 

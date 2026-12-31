@@ -3,20 +3,20 @@ import { resolveRuntimeSelection } from '#shared/agent-accounts/runtime-selectio
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
-} from '../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 import { collapseAccountLogins } from '#shared/agent-accounts/account-aliases'
 import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import {
   managedAccountIdentity,
   systemDefaultIdentity
 } from '#shared/agent-accounts/account-name-identity'
-import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
+import type { CodexRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { isCodexUsageSignInRequired } from '#shared/agent-accounts/codex/codex-auth-errors'
 import {
   getCodexAccountDisplayDetail,
   getCodexAccountDisplayLabel
-} from '../../../../../shared/agent-accounts/codex-account-display-label'
+} from '#shared/agent-accounts/codex-account-display-label'
 import {
   getCodexStatusRuntimeKey,
   getCodexStatusRuntimeLabel,
@@ -130,7 +130,7 @@ export function buildCodexStatusSwitchGroups(
       isUsable: (a) => !a.awaitingCredential,
       systemEmail: target.runtime === 'host' ? state.systemDefault?.email : null
     })
-    const systemName = getOwnLoginLabel(getSystemDefaultDisplayName(state), target)
+    const systemName = getOwnLoginLabel('codex', getSystemDefaultDisplayName(state), target)
     return {
       key: getCodexStatusRuntimeKey(target),
       label: getCodexStatusRuntimeLabel(target, options.hostLabel),

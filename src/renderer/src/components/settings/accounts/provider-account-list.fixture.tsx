@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
-import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
 import type { CodexRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
-import { indexAccountUsageObservations } from '../../../../../shared/agent-usage/rate-limits/account-usage-observations'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { indexAccountUsageObservations } from '#shared/agent-usage/rate-limits/account-usage-observations'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
 import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
 import type { AccountsPaneSectionModel } from './accounts-pane-types'
-import type { ProviderAccountOrder } from '../../../../../shared/agent-accounts/provider-account-order'
+import type { ProviderAccountOrder } from '#shared/agent-accounts/provider-account-order'
 
 const SAMPLE_ENTRIES = [
   {

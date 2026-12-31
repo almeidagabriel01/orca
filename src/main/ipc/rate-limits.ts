@@ -1,4 +1,3 @@
-import { ipcMain } from 'electron'
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
 import type {
   HeldTargetUsageLogins,
@@ -6,9 +5,10 @@ import type {
   RateLimitState,
   RuntimeTargetUsageProvider,
   TargetUsageReadProvider
-} from '../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexAccountService } from '../codex-accounts/service'
-import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import type { ShownCodexResetOffer } from '#shared/agent-accounts/codex/codex-reset-credit-scope'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { getSelectedClaudeAccountIdForTarget } from '../claude-accounts/selection/runtime-selection'
 import { getSelectedCodexAccountIdForTarget } from '../codex-accounts/account-management/runtime-selection'
 import { readNineRouterUsage } from '../nine-router/nine-router-usage'
@@ -16,7 +16,7 @@ import {
   resolveNineRouterBaseUrl,
   resolveNineRouterRefreshMs
 } from '#shared/nine-router/nine-router-settings'
-import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import type { IpcHandleRegistrar } from './lazy-ipc-group'
 import { withCodexUsageRetry } from '../rate-limits/providers/codex/codex-usage-refresh-retry'
 
 export async function refreshDesktopUsage(
@@ -38,7 +38,7 @@ export function registerRateLimitHandlers(
   rateLimits: RateLimitService,
   codexAccounts: CodexAccountService,
   getSettings: () => GlobalSettings,
-  ipc: IpcHandleRegistrar = ipcMain
+  ipc: IpcHandleRegistrar
 ): void {
   ipc.handle('rateLimits:get', () => rateLimits.getState())
   ipc.handle('rateLimits:getReadings', (_event, hostId?: string) =>
@@ -52,8 +52,8 @@ export function registerRateLimitHandlers(
     rateLimits.refreshCodexForUser(target)
   )
   // Why: managed desktop resets must share the mobile mutation queue and durable ledger.
-  ipc.handle('rateLimits:consumeCodexResetCredit', () =>
-    codexAccounts.consumeCurrentRateLimitResetCredit()
+  ipc.handle('rateLimits:consumeCodexResetCredit', (_event, shown?: ShownCodexResetOffer | null) =>
+    codexAccounts.consumeShownRateLimitResetCredit(shown ?? null)
   )
   ipc.handle('rateLimits:refreshClaudeForTarget', (_event, target: RateLimitRuntimeTarget) =>
     rateLimits.refreshClaudeForTarget(target, true)

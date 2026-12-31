@@ -1,4 +1,5 @@
 import { cloudChatAgentFor } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { botMentionsAt } from '#shared/bots/turns/bot-mention-context'
 import { isPendingCreationInFront } from '@/lib/workspace/creation/worktree-creation-surface'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
@@ -116,6 +117,7 @@ export async function launchStructuredWorktreeSession(
   const launchInput = { ...promptInput, text: agentText(promptInput.text) }
   const needsChat = (): boolean =>
     Boolean(
+      botMentionsAt(launchInput.text).length > 0 ||
       handoff?.hasPendingChatInput ||
       promptAttachments?.length ||
       promptSkills?.length ||

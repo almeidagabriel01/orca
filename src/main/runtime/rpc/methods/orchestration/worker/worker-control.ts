@@ -3,7 +3,7 @@ import { cancelWorkerStartWait } from './start/readiness/worker-start-waits'
 import type { z } from 'zod'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
-import type { OrchestrationWorkerReadResult } from '../../../../../../shared/orchestration/workers/orchestration-worker-output'
+import type { OrchestrationWorkerReadResult } from '#shared/orchestration/workers/orchestration-worker-output'
 import { workerAbandonWarning } from './worker-abandon-warning'
 import {
   exposeDispatchContext,
@@ -43,7 +43,7 @@ import { settleRestartCutStart } from '../../../../orchestration/workers/turn-st
 import {
   WorkerDispatchParams,
   WorkerReadParams
-} from '../../../../../../shared/rpc-contract/orchestration/orchestration-worker-control-params'
+} from '#shared/rpc-contract/orchestration/orchestration-worker-control-params'
 
 /** What a cloud session said, as another agent may read it. */
 function asCloudOutput(output: OrchestrationWorkerReadResult): OrchestrationWorkerReadResult {

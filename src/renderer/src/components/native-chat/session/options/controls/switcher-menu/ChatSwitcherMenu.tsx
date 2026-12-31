@@ -37,6 +37,11 @@ import {
   useAgentPickerSearch
 } from '../../../../../agent/agent-picker-search-rows'
 import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
+import type {
+  AgentPickerChoice,
+  CustomChatTab
+} from '../../../../../agent/agent-picker-search-rows'
+import { SwitcherCustomChatPanel } from './SwitcherCustomChatPanel'
 import { SwitcherAgentsPanel, type SwitcherAgent } from './SwitcherAgentsPanel'
 import { SwitcherMenuFrame } from './SwitcherMenuFrame'
 import { SwitcherModelOptions } from './SwitcherModelOptions'
@@ -56,10 +61,13 @@ type MenuState = {
   routed: boolean
   /** The agent the next message runs on 9router, whether or not the chat picked a model. */
   routedAgent: string | undefined
+  customChats: readonly AgentPickerChoice[]
+  openAgent: (agent: string) => void
   pickAccount: React.ComponentProps<typeof SwitcherResults>['onPickAccount']
 }
 const MenuContext = createContext<MenuState | null>(null)
 const NO_IDS: ReadonlySet<string> = new Set()
+const NO_CHOICES: readonly AgentPickerChoice[] = []
 
 /** The composer's agents with their accounts beside the open one's models; looking changes nothing. */
 export function ChatSwitcherMenu({
@@ -76,6 +84,14 @@ export function ChatSwitcherMenu({
   const [query, setQueryState] = useState('')
   const opening = agentPickerOpeningAgent(entries, agent, props.keptAgent)
   const [paneAgent, setPaneAgent] = useState<Agent | null>(opening)
+  const customChats = props.choices ?? NO_CHOICES
+  // Undefined until the person opens an agent: the chat's own custom agent shows first.
+  const [customPane, setCustomPane] = useState<string | null>()
+  const customTab = customChats.find(
+    (choice): choice is CustomChatTab =>
+      choice.customChat !== undefined &&
+      (customPane === undefined ? choice.checked === true : choice.id === customPane)
+  )
   // Carries a search pick into another agent's pane, so a slow save can't show a stale model.
   const [searchPick, setSearchPick] = useState<AgentPickerDraft>()
   const setQuery = (next: string): void => {
@@ -88,11 +104,12 @@ export function ChatSwitcherMenu({
     entries[0]
   const show = (next: Agent, picked?: AgentPickerDraft): void => {
     setSearchPick(picked)
+    setCustomPane(null)
     setPaneAgent(next)
     setQuery('')
     onPaneChange(next)
   }
-  const agents = (
+  const agents: SwitcherAgent[] = (
     pane ? listAgentPickerEntries(entries, '', [pane.agent, props.keptAgent, agent]) : []
   ).map((entry) => {
     const disabledReason = props.agentDisabledReason?.(entry)
@@ -102,7 +119,21 @@ export function ChatSwitcherMenu({
       ...(disabledReason ? { disabledReason } : {})
     }
   })
+  for (const { id, label, icon } of customChats) {
+    agents.push({ agent: id, label, icon })
+  }
   const openAgent = (next: string): void => {
+    const custom = customChats.find((choice) => choice.id === next)
+    if (custom?.customChat) {
+      setCustomPane(custom.id)
+      setQuery('')
+      return
+    }
+    // Its models aren't known yet, so opening it is picking it.
+    if (custom) {
+      custom.onSelect()
+      return
+    }
     const entry = entries.find((candidate) => candidate.agent === next)
     if (entry) {
       show(entry.agent)
@@ -120,7 +151,11 @@ export function ChatSwitcherMenu({
     query,
     setQuery,
     account,
-    agents: agents.filter((item) => !item.disabledReason),
+    agents: agents.filter(
+      (item) => !item.disabledReason && !customChats.some((choice) => choice.id === item.agent)
+    ),
+    customChats,
+    openAgent,
     pickAccount: (next, row) => {
       onNotePick()
       openAgent(next)
@@ -134,12 +169,14 @@ export function ChatSwitcherMenu({
       onQueryChange={setQuery}
       inputRef={props.searchInputRef}
       searchTrailing={
-        pane ? <AgentPickerRefreshModelsButton entry={pane} disabled={props.disabled} /> : null
+        pane && !customTab ? (
+          <AgentPickerRefreshModelsButton entry={pane} disabled={props.disabled} />
+        ) : null
       }
       agents={
         <SwitcherAgentsPanel
           agents={agents}
-          open={pane?.agent ?? ''}
+          open={customTab?.id ?? pane?.agent ?? ''}
           account={account}
           loading={props.loadingAgents}
           onOpen={openAgent}
@@ -150,7 +187,15 @@ export function ChatSwitcherMenu({
       footer={props.footer}
       onClose={props.onClose}
     >
-      {pane ? (
+      {customTab && !query.trim() ? (
+        <SwitcherCustomChatPanel
+          chat={customTab}
+          disabled={props.disabled}
+          busy={Boolean(props.optionWriteInFlight)}
+          effortDefault={props.effortDefault}
+          onClose={props.onClose}
+        />
+      ) : pane ? (
         // oxlint-disable-next-line react/jsx-no-constructed-context-values -- its one reader re-renders with the menu anyway
         <MenuContext value={menu}>
           <AgentLaunchPickerPane
@@ -204,16 +249,26 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
         account={menu.account}
         accountAgents={menu.agents}
         notice={props.modelListHeader}
-        agents={agentResults.map((found) => ({
-          key: `agent\u0000${found.agent}`,
-          agent: found.agent,
-          label: found.label,
-          // Listed without a surface only when its version is too old to chat.
-          ...(found.surfaces.length
-            ? {}
-            : { disabled: true, detail: chatUnavailableLabel('too-old', t) }),
-          onPick: (close) => search?.onPickAgent(found, close)
-        }))}
+        agents={[
+          ...agentResults.map((found) => ({
+            key: `agent\u0000${found.agent}`,
+            agent: found.agent,
+            label: found.label,
+            // Listed without a surface only when its version is too old to chat.
+            ...(found.surfaces.length
+              ? {}
+              : { disabled: true, detail: chatUnavailableLabel('too-old', t) }),
+            onPick: (close: boolean) => search?.onPickAgent(found, close)
+          })),
+          ...menu.customChats
+            .filter((choice) => choice.matches?.(menu.query))
+            .map(({ id, label }) => ({
+              key: id,
+              agent: id,
+              label,
+              onPick: () => menu.openAgent(id)
+            }))
+        ]}
         models={results
           .filter((setup) => setup.entry.agent !== automaticAgent)
           .map((setup) => {

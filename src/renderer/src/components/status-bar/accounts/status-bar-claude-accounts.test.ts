@@ -35,7 +35,7 @@ function hostRows(state: ClaudeRateLimitAccountsState) {
 }
 
 describe('Claude status switcher own login', () => {
-  it('names the own login by nickname, else as this computer, never System default', () => {
+  it('names the own login by nickname, else as the CLI login, never System default', () => {
     const own = (state: Partial<ClaudeRateLimitAccountsState>) =>
       buildClaudeStatusSwitchGroups({ accounts: [], activeAccountId: null, ...state }, HOST)[0]
         .targets[0]
@@ -46,7 +46,7 @@ describe('Claude status switcher own login', () => {
       label: 'Pallas',
       active: true
     })
-    expect(own({}).label).toBe("This computer's login")
+    expect(own({}).label).toBe('Claude CLI login')
   })
 })
 

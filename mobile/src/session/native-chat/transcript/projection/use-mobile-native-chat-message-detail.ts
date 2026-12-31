@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer } from 'react'
 import { recomputeOn } from '../../../../hooks/recompute-on'
-import {
-  isTextBlock,
-  type NativeChatMessage
-} from '../../../../../../src/shared/native-chat/native-chat-types'
-import { projectStructuredAgentStartItem } from '../../../../../../src/shared/native-chat/transcript/messages/structured-agent-start-projection'
+import { isTextBlock, type NativeChatMessage } from '#shared/native-chat/native-chat-types'
+import { projectStructuredAgentStartItem } from '#shared/native-chat/transcript/messages/structured-agent-start-projection'
 import { readMobileNativeChatItem } from './mobile-native-chat-item-read'
 import type { MobileNativeChatVisualSource } from '../../visual/mobile-native-chat-visual-read'
 

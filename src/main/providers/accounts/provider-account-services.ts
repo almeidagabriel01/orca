@@ -1,5 +1,6 @@
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { startClaudeIdleRenewal } from '../../claude-accounts/idle-renewal/claude-idle-renewal-host'
+import { isTuiAgentEnabled } from '#shared/agent-launch/catalog/tui-agent-selection'
 import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/accounts/native-account-host'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import {
@@ -17,15 +18,15 @@ import { ClaudeAccountService } from '../../claude-accounts/service'
 import { getInitialCodexRateLimitTarget } from '../../rate-limits/providers/codex/codex-rate-limit-target'
 import { getInitialClaudeRateLimitTarget } from '../../rate-limits/providers/claude/claude-rate-limit-target'
 import { resolveKimiHome } from '../../kimi/kimi-runtime-home'
-import { resolveLocalAccountUsageTarget } from '../../../shared/agent-accounts/local-account-runtime'
+import { resolveLocalAccountUsageTarget } from '#shared/agent-accounts/local-account-runtime'
 import { resolveCodexRateLimitHomeUnlessStopped } from '../../rate-limits/providers/codex/codex-rate-limit-wsl-home-gate'
 import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/service/account-runtime-target-sync'
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
-import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
+import type { ClaudeStatusLineRateLimits } from '#shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AGY_HOST_SELECTION } from '../../antigravity/accounts/agy-account-selection'
 import { onAntigravityChatAuthChanged } from '../../antigravity/chat/antigravity-chat-route'
-import { AntigravityChatAuthConfigSchema } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
+import { AntigravityChatAuthConfigSchema } from '#shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { inactiveClaudeUsageAccounts } from './provider-inactive-claude-accounts'
 import { isAccountSpent } from '../../rate-limits/service/claude-account-spent'
@@ -96,7 +97,7 @@ export function createProviderAccountServices(
         ] = await Promise.all([
           import('../../codex/structured/launch/codex-auth-retirement'),
           import('../../native-chat/agent-session-wire/host/structured-agent-session-account-switch'),
-          import('../../../shared/file-access/cross-platform-path')
+          import('#shared/file-access/cross-platform-path')
         ])
         retireCodexAuthForHome(account.codexHome, account.accountId)
         const targetHome = normalizeRuntimePathForComparison(account.codexHome)
@@ -270,6 +271,7 @@ export function createProviderAccountServices(
     () => {
       const settings = store.getSettings()
       return {
+        isAgentEnabled: (agent) => isTuiAgentEnabled(agent, store.getSettings().disabledTuiAgents),
         sessionCookie: settings.opencodeSessionCookie,
         workspaceIdOverride: settings.opencodeWorkspaceId
       }

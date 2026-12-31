@@ -1,3 +1,4 @@
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { useMemo } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
@@ -36,7 +37,7 @@ export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
   const snapshot = useHostProviderAccounts(target)
   const { antigravity } = useHostAgentAccountLabels(target, AGY_ONLY)
   const names = useAppStoreKey('settings', (settings) => settings?.accountNames)
-  const ownLogin = t('accounts.ownLogin', "This computer's login")
+  const ownLogin = cliLoginLabel('claude', t)
   return useMemo(
     () =>
       owner

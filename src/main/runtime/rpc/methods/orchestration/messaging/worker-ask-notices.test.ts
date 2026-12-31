@@ -6,6 +6,9 @@ import { startRestingQuestionReconciler } from '../../../../orchestration/mailbo
 import { createOrchestrationRpcHarness } from '../rpc-test-harness'
 import { caller, DOCS_CHAT, RANGER_CHAT, WORKER } from './bot-recipient.test-fixture'
 import { workerAskNotices } from './worker-ask-notices'
+import { installQuestionReconciler } from '../../../../orchestration/mailbox/questions/question-reconciler-install'
+import { AgentHookServer } from '../../../../../agent-hooks/server/agent-hook-server'
+import { CODEX_ASYNC_QUESTION_TOOL } from '#shared/native-chat/input/questions/codex-async-question-input'
 import { importFederatedControlMessage } from '../../../../orchestration/legacy-remote/federation-control-message'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
 import type { QuestionPartyReads } from '../../../../orchestration/mailbox/questions/question-party-facts'
@@ -14,8 +17,19 @@ import {
   HOST_TEST_NOW,
   HOST_TEST_THREAD
 } from '../../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
-import { createQueuedMessageTestRig } from '../../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '#shared/agent-session/journal/agent-session-journal-types'
+import {
+  createQueuedMessageTestRig,
+  type QueuedMessageTestRig
+} from '../../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import {
+  AGENT_JOURNAL_THREAD_SCOPE,
+  type AgentJournalItemBody
+} from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentStatusIpcPayload } from '#shared/agent-status/contracts/agent-status-ipc-payload'
+import type { AgentJournalTurnOutcome } from '#shared/agent-status/lifecycle/agent-turn-outcome'
+import type { StatusRowMutationListener } from '../../../../../agent-hooks/server/rows/status-subscribers'
+import { AgentTransitionDetector } from '../../../../../agent-hooks/observations/agent-transition-detector'
+import { AgentQuestionChecks } from '../../../../agent-session/bots/agent-question-checks'
 import { agentJournalSubmissionKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 
 afterEach(() => {
@@ -68,91 +82,6 @@ function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
   }
   return { db, runtime, run, harness, reconciler, send, take, endTurn, reply }
 }
-
-function setupTerminalCoordinator() {
-  const harness = createOrchestrationRpcHarness()
-  const { db, runtime } = harness.setup(false)
-  const handle = 'term_coordinator'
-  const paneKey = 'tab_c:leaf_c'
-  const terminal = {
-    ptyId: 'pty-c',
-    paneKeys: [paneKey],
-    asking: false,
-    awaitsPerson: false,
-    takesInput: true,
-    working: false,
-    closed: false
-  }
-  const { reconciler, stop } = startRestingQuestionReconciler(
-    db,
-    async (taker) => workerAskNotices(runtime, taker),
-    { terminal: (id) => (id === handle && !terminal.closed ? terminal : null) }
-  )
-  onTestFinished(() => {
-    stop()
-    harness.cleanup()
-  })
-  function createRun() {
-    return db.runs.createRun({
-      objective: 'Review',
-      coordinatorHandle: handle,
-      coordinatorPaneKey: paneKey
-    })
-  }
-  async function takeAsk(run: ReturnType<typeof createRun>) {
-    const task = db.tasks.createTask({ spec: 'Ship', runId: run.id })
-    const askerHandle = `term_worker_${task.id}`
-    const dispatch = createRootDispatch(db, task.id, askerHandle)
-    const { message } = db.questions.createQuestion({
-      runId: run.id,
-      dispatchId: dispatch.id,
-      askerHandle,
-      question: 'Ship?'
-    })
-    db.inbox.markAsRead([message.id], { kind: 'terminal', handle })
-    await Promise.resolve()
-    await reconciler.settled()
-    return message.id
-  }
-  async function observe(working: boolean) {
-    terminal.working = working
-    reconciler.terminalChanged(`terminal:${handle}`, working)
-    await reconciler.settled()
-  }
-  return { db, runtime, terminal, createRun, takeAsk, observe }
-}
-
-it('waits for the terminal turn that read the ask before reporting an unanswered question', async () => {
-  const { db, createRun, takeAsk, observe } = setupTerminalCoordinator()
-  const run = createRun()
-  const answered = await takeAsk(run)
-  await observe(false)
-  expect(db.questions.getQuestion(answered)?.told).toBeNull()
-  await observe(true)
-  db.questions.answerQuestion({
-    messageId: answered,
-    runId: run.id,
-    consumerGeneration: run.consumer_generation,
-    body: 'Yes'
-  })
-  await observe(false)
-  expect(db.questions.getQuestion(answered)).toMatchObject({ status: 'answered', told: null })
-
-  const unanswered = await takeAsk(run)
-  expect(db.questions.getQuestion(unanswered)?.told).toBeNull()
-  await observe(true)
-  await observe(false)
-  // First the coordinator is asked again; only the turn after that tells the worker.
-  expect(db.inbox.getMessageById(`msg_reminder_${unanswered}`)).toBeDefined()
-  expect(db.questions.getQuestion(unanswered)?.told).toBeNull()
-  db.inbox.markAsRead([`msg_reminder_${unanswered}`], {
-    kind: 'terminal',
-    handle: 'term_coordinator'
-  })
-  await observe(true)
-  await observe(false)
-  expect(db.questions.getQuestion(unanswered)?.told).toBe('unanswered')
-})
 
 type Hold = 'threaded' | 'unthreaded' | 'question' | 'prompt' | 'none'
 
@@ -214,6 +143,12 @@ it('releases a held wait when the coordinator is retired', async () => {
   await expect(held.answer).resolves.toMatchObject({ told: 'unanswered', timedOut: false })
 })
 
+/** Whether Orca's notice leaves the asker free to wait, as it may only while its coordinator is there. */
+const mayWaitForUser = (db: OrchestrationDb, questionId: string) =>
+  db.inbox
+    .getAllMessages(`dispatch:${db.questions.getQuestion(questionId)?.dispatch_id}`)
+    .some(({ body }) => body.includes('may be asking the user'))
+
 const NEXT_CHAT = caller(RANGER_CHAT).orcaSessionId
 
 const REBINDS: [string, (db: OrchestrationDb, runId: string) => void][] = [
@@ -257,130 +192,6 @@ it("rests a worker on its ask through its coordinator's hold, until other mail r
   await send(dispatch.id, 'question', id)
   expect(db.questions.awaitsAnswerToLatestQuestion(dispatch.id)).toBe(false)
 })
-
-function askFrom(db: OrchestrationDb, runId: string) {
-  const task = db.tasks.createTask({ spec: 'Ship', runId })
-  const dispatch = createRootDispatch(db, task.id, WORKER)
-  const { message } = db.questions.createQuestion({
-    runId,
-    dispatchId: dispatch.id,
-    askerHandle: WORKER,
-    question: 'Ship?'
-  })
-  return { id: message.id, dispatchId: dispatch.id, mailbox: `dispatch:${dispatch.id}` }
-}
-
-const reachableChat = { chatReceiving: () => DOCS_CHAT }
-const readByCoordinator = { kind: 'session', sessionId: DOCS_CHAT } as const
-
-it('asks the coordinator again before telling the worker, which is never told to decide', async () => {
-  const { db, run, take, endTurn, reply } = setupCoordinator(reachableChat)
-  const { id, dispatchId, mailbox } = askFrom(db, run.id)
-  await take(id)
-  await endTurn()
-
-  expect(db.runDeliveries.getUnreadRunMailbox(run.id).map((m) => m.id)).toContain(
-    `msg_reminder_${id}`
-  )
-  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: null })
-  expect(db.inbox.getAllMessagesForHandle(mailbox)).toEqual([])
-
-  db.inbox.markAsRead([`msg_reminder_${id}`], readByCoordinator)
-  await endTurn()
-
-  expect(db.inbox.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
-    expect.stringContaining('Do not decide it yourself')
-  ])
-  // The notice doesn't turn the worker's waiting turn end into a stop report.
-  expect(db.questions.awaitsAnswerToLatestQuestion(dispatchId)).toBe(true)
-
-  await reply(id)
-  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
-})
-
-it('does not ask the coordinator twice across a restart', async () => {
-  const { db, runtime, run, take, endTurn } = setupCoordinator(reachableChat)
-  const { id } = askFrom(db, run.id)
-  await take(id)
-  await endTurn()
-  db.inbox.markAsRead([`msg_reminder_${id}`], readByCoordinator)
-
-  const restarted = startRestingQuestionReconciler(
-    db,
-    async (taker) => workerAskNotices(runtime, taker),
-    reachableChat
-  )
-  onTestFinished(restarted.stop)
-  await restarted.reconciler.settled()
-
-  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
-})
-
-it('tells the worker at once, without a reminder, when the coordinator cannot be woken', async () => {
-  const { db, run, take, endTurn } = setupCoordinator()
-  const { id, mailbox } = askFrom(db, run.id)
-  await take(id)
-  await endTurn()
-
-  expect(db.inbox.getMessageById(`msg_reminder_${id}`)).toBeUndefined()
-  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
-  expect(db.inbox.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
-    expect.stringContaining('Tell your owner')
-  ])
-})
-
-it('ends a wait note only when the coordinator terminal closes', async () => {
-  const { db, terminal, createRun, takeAsk, observe } = setupTerminalCoordinator()
-  const run = createRun()
-  await observe(true)
-  const id = await takeAsk(run)
-  const dispatchId = db.questions.getQuestion(id)!.dispatch_id
-  db.messages.insertMessage({
-    from: `run:${run.id}`,
-    to: `dispatch:${dispatchId}`,
-    subject: 'Asking the user',
-    body: 'Wait.',
-    threadId: id,
-    runId: run.id
-  })
-  await observe(false)
-  expect(db.questions.getQuestion(id)?.told).toBeNull()
-
-  terminal.closed = true
-  await observe(false)
-
-  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
-})
-
-it('answers the question when the coordinator replies to the reminder itself', async () => {
-  const { db, run, take, endTurn, reply } = setupCoordinator(reachableChat)
-  const { id } = askFrom(db, run.id)
-  await take(id)
-  await endTurn()
-
-  await reply(`msg_reminder_${id}`)
-
-  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
-})
-
-it.each(['orca', 'orca-ide'] as const)(
-  'names the holder terminal CLI (%s) in both commands of the reminder',
-  async (cliCommand) => {
-    const { db, runtime, createRun, takeAsk, observe } = setupTerminalCoordinator()
-    vi.spyOn(runtime.parts.orchestration, 'getTerminalOrchestrationCliTarget').mockReturnValue({
-      cliCommand,
-      runsOnNativeWindows: false
-    })
-    const run = createRun()
-    await observe(true)
-    const id = await takeAsk(run)
-    await observe(false)
-
-    const body = db.inbox.getMessageById(`msg_reminder_${id}`)?.body
-    expect(body).toContain(`Answer with: ${cliCommand} orchestration reply --id ${id}`)
-    expect(body).toContain(`waiting with: ${cliCommand} orchestration send --to dispatch:`)
-  }
-)
 
 it("ends a worker's rest on its ask once its coordinator replies further down the thread", async () => {
   const { db, run, ask, reply, dispatch, workerReply } = setup()
@@ -446,6 +257,7 @@ it("rests a paired worker on its ask through its coordinator's hold, but not Orc
 it.each([
   { prompted: false, end: 'exits' },
   { prompted: true, end: 'exits' },
+  { prompted: true, end: 'ends its turn' },
   { prompted: true, end: 'loses its Run' }
 ])(
   'holds an ask while its terminal coordinator asks a person (prompt first: $prompted), until it $end',
@@ -458,7 +270,8 @@ it.each([
       asking: false,
       awaitsPerson: false,
       takesInput: true,
-      working: true
+      working: true,
+      succeeded: false
     }
     const prompt = { ...working, awaitsPerson: true, takesInput: false, working: false }
     let terminal: ReturnType<QuestionPartyReads['terminal']> = prompted ? prompt : working
@@ -491,6 +304,9 @@ it.each([
       // Its exit names only the pty: the handle no longer resolves.
       terminal = null
       reconciler.ptyChanged('pty_coord')
+    } else if (end === 'ends its turn') {
+      terminal = { ...working, working: false, succeeded: true }
+      reconciler.terminalChanged('terminal:term_coord', false)
     } else {
       db.runBindings.bindRun({
         runId,
@@ -502,8 +318,339 @@ it.each([
     }
     await reconciler.settled()
     expect(db.questions.getQuestion(message.id)?.told).toBe('unanswered')
+    expect(mayWaitForUser(db, message.id)).toBe(end === 'ends its turn')
   }
 )
+
+it.each([
+  { end: 'reports a success', mayWait: true },
+  { end: 'only says it stopped', mayWait: false },
+  { end: 'quits to its shell', mayWait: false },
+  { end: 'has no hooks and its title goes idle', mayWait: false }
+])('lets a worker wait only for a terminal coordinator that $end', async ({ end, mayWait }) => {
+  const harness = createOrchestrationRpcHarness()
+  const { db, runtime, activeRunId: runId = '' } = harness.setup()
+  const paneKey = harness.coordinatorPaneKey
+  const row = (state: 'working' | 'done', extra: Partial<AgentStatusIpcPayload> = {}) => ({
+    paneKey,
+    worktreeId: 'wt-1',
+    connectionId: null,
+    receivedAt: 1,
+    stateStartedAt: 1,
+    prompt: '',
+    agentType: 'claude' as const,
+    state,
+    mainAgent: { state, stateStartedAt: 1 },
+    ...extra
+  })
+  const hookless = end.startsWith('has no hooks')
+  let rows: AgentStatusIpcPayload[] = hookless ? [] : [row('working')]
+  let rowChanged: StatusRowMutationListener = () => {}
+  const agentTransitions = new AgentTransitionDetector({
+    resolveTabWorktreeId: () => 'wt-1',
+    subscribeToPtyExit: () => () => {},
+    now: () => 1
+  })
+  agentTransitions.attach({
+    getStatusSnapshot: () => rows,
+    getStatusSnapshotForPane: () => rows,
+    subscribeStatusRowMutations: (listener) => {
+      rowChanged = listener
+      return () => {}
+    }
+  })
+  const title = (rawTitle: string) =>
+    agentTransitions.noteTerminalSideEffects({
+      ptyId: 'pty_coord',
+      seq: 1,
+      worktreeId: 'wt-1',
+      paneKey,
+      connectionId: null,
+      facts: [{ kind: 'title', normalizedTitle: rawTitle, rawTitle }]
+    })
+  if (hookless) {
+    title('⠋ Codex')
+  }
+  expect(agentTransitions.phaseOf(paneKey)).toBe('working')
+  const terminal = {
+    ptyId: 'pty_coord',
+    handle: 'term_coord',
+    paneKeys: [paneKey],
+    // A shell that sets no title leaves the agent's last one standing.
+    lastAgentStatus: 'working',
+    lastAgentStatusObservedLive: true
+  }
+  const deps = {
+    mail: () => ({
+      mailboxTerminals: { forHandle: () => terminal, forPty: () => terminal },
+      orchestrationMailboxPointerDelivery: { handingOver: () => false },
+      orchestrationStructuredMailboxPointerDelivery: {}
+    }),
+    records: {
+      getTerminalHandleForPaneKey: () => 'term_coord',
+      terminalIdentity: { handleTouches: { listenPty: () => () => {} } }
+    },
+    agents: { agentTransitions },
+    input: { terminalInputHolds: { isAwaitingUserInput: () => false } },
+    host: {}
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these are all the parts a terminal question reads.
+  const checks = new AgentQuestionChecks(deps as never)
+  checks.start(db, async (taker) => workerAskNotices(runtime, taker))
+  onTestFinished(() => {
+    checks['stop']?.()
+    harness.cleanup()
+  })
+  const task = db.tasks.createTask({ spec: 'Ship', runId })
+  const { message } = db.questions.createQuestion({
+    runId,
+    dispatchId: createRootDispatch(db, task.id, 'term_worker').id,
+    askerHandle: 'term_worker',
+    question: 'Ship?'
+  })
+  db.inbox.markAsRead([message.id], { kind: 'terminal', handle: 'term_coord' })
+  await Promise.resolve()
+  await checks.current()?.settled()
+  expect(db.questions.getQuestion(message.id)?.told).toBeNull()
+
+  if (hookless) {
+    title('Codex')
+  } else {
+    rows = end.startsWith('quits')
+      ? [row('done', { providerSessionOnly: true, agentEnded: true })]
+      : [
+          row('done', {
+            mainAgent: {
+              state: 'done',
+              stateStartedAt: 1,
+              ...(mayWait ? { outcome: 'success' } : {})
+            }
+          })
+        ]
+    rowChanged({ before: { paneKey }, after: { paneKey } })
+  }
+  await checks.current()?.settled()
+  expect(db.questions.getQuestion(message.id)?.told).toBe('unanswered')
+  expect(mayWaitForUser(db, message.id)).toBe(mayWait)
+})
+
+/** A send the agent took, and where its turn stands now. */
+async function recordTurn(
+  rig: QueuedMessageTestRig,
+  id: string,
+  state: 'running' | 'completed' | 'interrupted',
+  outcome?: AgentJournalTurnOutcome
+): Promise<void> {
+  await rig.journal().appendItem(
+    { provider: 'codex', threadId: HOST_TEST_THREAD, turnId: `turn-of-${id}`, ordinal: 0 },
+    {
+      kind: 'turn',
+      turnId: `turn-of-${id}`,
+      startedAt: HOST_TEST_NOW,
+      userItemId: agentJournalSubmissionKey(id),
+      ...(state === 'running' ? { state } : { state, outcome, completedAt: HOST_TEST_NOW })
+    },
+    { fence: 1, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+  )
+  // The agent echoes a send only after its turn started, so no idle moment shows in between.
+  await rig.settleAccepted(id, id)
+}
+
+/** A real chat that coordinates a worker and took its ask in a turn still running. */
+async function setupAskedChat({
+  receives = true,
+  ...options
+}: { receives?: boolean } & Parameters<typeof createQueuedMessageTestRig>[0] = {}) {
+  const harness = createOrchestrationRpcHarness()
+  const { db, runtime } = harness.setup(false)
+  const coordinator = caller(DOCS_CHAT)
+  const rig = await createQueuedMessageTestRig({ sessionId: coordinator.sessionId, ...options })
+  setStructuredAgentSessionHost(rig.host)
+  const { reconciler, stop } = installQuestionReconciler(db, {
+    reads: {
+      liveSession: (root) => root,
+      chatReceiving: () => (receives ? DOCS_CHAT : null),
+      chatHandingOver: () => false,
+      terminal: () => null,
+      terminalHandingOver: () => false,
+      botDeleted: () => false
+    },
+    notices: async (taker) => workerAskNotices(runtime, taker),
+    sessionParty: (sessionId) => `session:${sessionId}`,
+    terminalOfPty: () => null,
+    terminalOfPane: () => null,
+    subscribePtys: () => () => {},
+    subscribePanes: () => () => {}
+  })
+  onTestFinished(async () => {
+    stop()
+    setStructuredAgentSessionHost(null)
+    await rig.dispose()
+    harness.cleanup()
+  })
+  const run = db.runs.createRun({
+    objective: 'Review',
+    coordinatorHandle: null,
+    coordinatorPaneKey: null,
+    coordinatorOrcaSessionId: coordinator.orcaSessionId
+  })
+  const task = db.tasks.createTask({ spec: 'Ship', runId: run.id })
+  const { message } = db.questions.createQuestion({
+    runId: run.id,
+    dispatchId: createRootDispatch(db, task.id, 'term_worker').id,
+    askerHandle: 'term_worker',
+    question: 'Ship?'
+  })
+  const told = () => db.questions.getQuestion(message.id)?.told
+  const decided = async () => {
+    await rig.host.collaboratorsForTests().clientDelivery.reobserveTurnEnd(DOCS_CHAT)
+    await reconciler.settled()
+  }
+
+  const first = await rig.workingSend()
+  await recordTurn(rig, first, 'running')
+  db.inbox.markAsRead([message.id], { kind: 'session', sessionId: DOCS_CHAT })
+  await decided()
+  expect(told()).toBeNull()
+  return { db, rig, first, message, told, decided }
+}
+
+it.each([
+  { end: 'answers', stillThere: true },
+  { end: 'answers, but that turn fails', stillThere: false },
+  { end: 'answers, but no result is recorded', stillThere: false },
+  { end: 'answers, but that turn is cancelled', stillThere: false },
+  { end: 'answers, but that turn is replaced', stillThere: false },
+  { end: 'answers, but the agent dies', stillThere: false },
+  { end: 'skips it', stillThere: true },
+  { end: 'skips it while the bot is paused', stillThere: false },
+  { end: 'closes the chat', stillThere: false }
+])(
+  "holds an ask while its chat coordinator's async question is open, until the person $end",
+  async ({ end, stillThere }) => {
+    const { db, rig, first, message, told, decided } = await setupAskedChat({
+      receives: !end.includes('paused')
+    })
+    const card = await rig.journal().appendItem(
+      { provider: 'codex', threadId: HOST_TEST_THREAD, turnId: `turn-of-${first}`, ordinal: 1 },
+      {
+        kind: 'message',
+        role: 'assistant',
+        blocks: [
+          {
+            type: 'tool-call',
+            name: CODEX_ASYNC_QUESTION_TOOL,
+            callId: 'ask',
+            input: { questions: [{ title: 'Ship now?', options: ['Yes', 'No'] }] }
+          }
+        ]
+      },
+      { fence: 1, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+    )
+    await recordTurn(rig, first, 'completed', 'success')
+    await decided()
+    expect(told()).toBeNull()
+
+    if (end.startsWith('answers')) {
+      const answer = await rig.workingSend()
+      await recordTurn(rig, answer, 'running')
+      await decided()
+      expect(told()).toBeNull()
+      const died = end.endsWith('dies')
+      const outcomes: Record<string, AgentJournalTurnOutcome> = {
+        answers: 'success',
+        fails: 'failure',
+        cancelled: 'cancellation',
+        replaced: 'superseded'
+      }
+      const outcome = outcomes[end.split(' ').at(-1) ?? '']
+      await recordTurn(rig, answer, died ? 'interrupted' : 'completed', outcome)
+      await decided()
+    } else if (end.startsWith('skips it')) {
+      await rig.host.mutations.skipAsyncQuestions(DOCS_CHAT, card.itemId)
+    } else {
+      await rig.host.close(DOCS_CHAT, 'user-close')
+    }
+    await vi.waitFor(() => expect(told()).toBe('unanswered'))
+    expect(mayWaitForUser(db, message.id)).toBe(stillThere)
+  }
+)
+
+/** A chat coordinator that took an ask and ended its turn with this work still running. */
+async function setupChatLeavingRunning(
+  description: string,
+  kind: 'command' | 'agent' | 'workflow' = 'command'
+) {
+  const server = new AgentHookServer()
+  const chat = await setupAskedChat({
+    agent: 'claude',
+    hostDeps: {
+      statusSink: {
+        publish: (summary, subject) => server.ingestStructuredStatus(summary, subject),
+        forget: (subject) => server.dropStructuredStatus(subject),
+        publishChildWork: (subject, items, provider, authority) =>
+          server.structuredChildWork.ingest(subject, items, provider, authority),
+        readChildWorkRecords: (subject) => server.structuredChildWork.records(subject)
+      }
+    }
+  })
+  const handle = { idKind: 'task_id', id: 'task-1' } as const
+  const child = {
+    handle,
+    kind,
+    residency: 'background',
+    state: 'working',
+    description,
+    stoppable: true
+  } as const
+  const publish = (
+    ...work: Parameters<QueuedMessageTestRig['host']['publishChildWorkEvidence']>[1]
+  ) => chat.rig.host.publishChildWorkEvidence(DOCS_CHAT, work)
+  publish({ type: 'live', observedAt: Date.now(), child })
+  await recordTurn(chat.rig, chat.first, 'completed', 'success')
+  await chat.decided()
+  const end = { type: 'ended', observedAt: Date.now(), handle, outcome: 'succeeded' } as const
+  return { ...chat, publish, end }
+}
+
+it("holds an ask for a check its chat coordinator left running, until the coordinator's reaction to it answers nothing", async () => {
+  const { rig, told, decided, end } = await setupChatLeavingRunning('npm test')
+  expect(told()).toBeNull()
+  const reacting = { owedTo: new Set(['the turn that left it']) }
+  rig.host.publishChildWorkEvidence(DOCS_CHAT, [end], undefined, reacting)
+  await decided()
+  expect(told()).toBeNull()
+  rig.host.publishChildWorkEvidence(DOCS_CHAT, [], undefined, { owedTo: undefined })
+  await vi.waitFor(() => expect(told()).toBe('unanswered'))
+})
+
+it.each([
+  { kind: 'command', until: 'is stopped' },
+  { kind: 'command', until: 'has run for 30 minutes' },
+  { kind: 'agent', until: 'has run for 30 minutes' },
+  { kind: 'workflow', until: 'has run for 30 minutes' }
+] as const)(
+  'holds an ask for a background $kind its chat coordinator left running, until it $until',
+  async ({ kind, until }) => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true
+    })
+    const { told, publish, end } = await setupChatLeavingRunning('npm test', kind)
+    expect(told()).toBeNull()
+    if (until === 'is stopped') {
+      publish(end)
+    } else {
+      vi.advanceTimersByTime(30 * 60_000)
+    }
+    await vi.waitFor(() => expect(told()).toBe('unanswered'))
+  }
+)
+
+it('tells an ask at once when its chat coordinator only waits for mail in the background', async () => {
+  const { told } = await setupChatLeavingRunning('orca orchestration check --wait')
+  expect(told()).toBe('unanswered')
+})
 
 it("asks the chat whose mail started a finished worker's turn once no one reads its Run", async () => {
   const harness = createOrchestrationRpcHarness()
@@ -530,23 +677,7 @@ it("asks the chat whose mail started a finished worker's turn once no one reads 
   const task = db.tasks.createTask({ spec: 'Ship', runId: run.id })
   const { id: dispatchId } = createRootDispatch(db, task.id, worker.address)
   // A real host, so handing a prompt to the agent moves it past where it was sent.
-  const turn = async (id: string, state: 'running' | 'completed') => {
-    await rig.settleAccepted(id, id)
-    await rig.journal(worker.sessionId).appendItem(
-      { provider: 'codex', threadId: HOST_TEST_THREAD, turnId: `turn-of-${id}`, ordinal: 0 },
-      {
-        kind: 'turn',
-        turnId: `turn-of-${id}`,
-        startedAt: HOST_TEST_NOW,
-        userItemId: agentJournalSubmissionKey(id),
-        ...(state === 'running' ? { state } : { state, completedAt: HOST_TEST_NOW })
-      },
-      {
-        fence: rig.store.requireWritableRecord(worker.sessionId).lease.runtimeFence,
-        turnScope: AGENT_JOURNAL_THREAD_SCOPE
-      }
-    )
-  }
+  const turn = (id: string, state: 'running' | 'completed') => recordTurn(rig, id, state)
   await turn(await rig.workingSend(), 'completed')
   const report = { taskId: task.id, dispatchId, outcome: 'succeeded', result: 'done' } as const
   db.workerReports.settleWorkerReport(report)
@@ -574,3 +705,97 @@ it("asks the chat whose mail started a finished worker's turn once no one reads 
   )
   await expect(answer).resolves.toMatchObject({ answer: 'Slot B' })
 })
+
+it.each(['running', 'completed'] as const)(
+  'decides an ask on a fresh read when its %s coordinator chat changes during the first',
+  async (state) => {
+    const harness = createOrchestrationRpcHarness()
+    const { db, runtime } = harness.setup(false)
+    const coordinator = caller(DOCS_CHAT)
+    const rig = await createQueuedMessageTestRig({ sessionId: coordinator.sessionId })
+    setStructuredAgentSessionHost(rig.host)
+    const { reconciler, stop } = installQuestionReconciler(db, {
+      reads: {
+        liveSession: (root) => root,
+        chatReceiving: () => null,
+        chatHandingOver: () => false,
+        terminal: () => null,
+        terminalHandingOver: () => false,
+        botDeleted: () => false
+      },
+      notices: async (taker) => workerAskNotices(runtime, taker),
+      sessionParty: (sessionId) => `session:${sessionId}`,
+      terminalOfPty: () => null,
+      terminalOfPane: () => null,
+      subscribePtys: () => () => {},
+      subscribePanes: () => () => {}
+    })
+    onTestFinished(async () => {
+      stop()
+      setStructuredAgentSessionHost(null)
+      await rig.dispose()
+      harness.cleanup()
+    })
+    const { clientDelivery, sessions } = rig.host.collaboratorsForTests()
+    const session = sessions.get(DOCS_CHAT)!
+    const run = db.runs.createRun({
+      objective: 'Review',
+      coordinatorHandle: null,
+      coordinatorPaneKey: null,
+      coordinatorOrcaSessionId: coordinator.orcaSessionId
+    })
+    const task = db.tasks.createTask({ spec: 'Ship', runId: run.id })
+    const { message } = db.questions.createQuestion({
+      runId: run.id,
+      dispatchId: createRootDispatch(db, task.id, 'term_worker').id,
+      askerHandle: 'term_worker',
+      question: 'Ship?'
+    })
+    const told = () => db.questions.getQuestion(message.id)?.told
+    const id = await rig.workingSend()
+    await rig.settleAccepted(id, id)
+    const append = (ordinal: number, body: AgentJournalItemBody) =>
+      rig
+        .journal()
+        .appendItem(
+          { provider: 'codex', threadId: HOST_TEST_THREAD, turnId: `turn-of-${id}`, ordinal },
+          body,
+          { fence: 1, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+        )
+    const turn = (now: 'running' | 'completed') =>
+      append(0, {
+        kind: 'turn',
+        turnId: `turn-of-${id}`,
+        startedAt: HOST_TEST_NOW,
+        userItemId: agentJournalSubmissionKey(id),
+        ...(now === 'running' ? { state: now } : { state: now, completedAt: HOST_TEST_NOW })
+      })
+    await turn(state)
+    await clientDelivery.reobserveTurnEnd(DOCS_CHAT)
+
+    // The next status read is overtaken: by a new row, or by a change nothing publishes.
+    const { reads } = rig.journal()
+    const observer = reads.observer.bind(reads)
+    const overtaken = vi.spyOn(reads, 'observer').mockImplementationOnce(async (input) => {
+      const answer = await observer(input)
+      if (state === 'running') {
+        await append(2, { kind: 'tool-call', name: 'Read', input: {}, state: 'completed' })
+      } else {
+        session.operationalRevision = (session.operationalRevision ?? 0) + 1
+      }
+      return answer
+    })
+    session.operationalRevision = (session.operationalRevision ?? 0) + 1
+    db.inbox.markAsRead([message.id], { kind: 'session', sessionId: DOCS_CHAT })
+    await vi.waitFor(() => expect(overtaken.mock.calls.length).toBeGreaterThan(1))
+    await reconciler.settled()
+
+    if (state === 'running') {
+      await clientDelivery.reobserveTurnEnd(DOCS_CHAT)
+      await reconciler.settled()
+      expect(told()).toBeNull()
+      await turn('completed')
+    }
+    await vi.waitFor(() => expect(told()).toBe('unanswered'))
+  }
+)

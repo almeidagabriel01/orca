@@ -7,6 +7,7 @@ import {
 import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
+import { customCliNamesClaudeFolder } from '../../../claude-accounts/runtime-auth/pane-launch-account'
 import { mintPtySessionId } from '../../../daemon/sessions/pty-session-id'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import {
@@ -18,7 +19,7 @@ import { getProvider } from '../../../providers/pty/registry'
 import { resolvePtySpawnStartupTarget } from '../../../pty/host-env/spawn-startup-target'
 import type { PtyIpcSpawnState } from './spawn-state'
 import { localPtySpawnCwd } from '../../../pty/host-env/spawn-cwd'
-import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { getConnectionExecutionHostId } from '#shared/execution-host/execution-host'
 
 export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promise<void> {
   const args = ctx.args
@@ -134,13 +135,16 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
     args.launchAgent === NINE_ROUTER_CLAUDE_AGENT
       ? NINE_ROUTER_ACCOUNT_CHOICE
       : projectClaudeAccountChoiceForWorktree(ctx.deps.store, args.worktreeId)
-  args.env = await withClaudeProfileProjectTerminalEnv(
-    args.env,
-    ctx.codexSelectionTarget,
-    claudeAccount
-  )
+  const namesClaudeFolder = customCliNamesClaudeFolder(args.env, ctx.codexSelectionTarget)
+  if (!namesClaudeFolder) {
+    args.env = await withClaudeProfileProjectTerminalEnv(
+      args.env,
+      ctx.codexSelectionTarget,
+      claudeAccount
+    )
+  }
   ctx.claudeAuth =
-    ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
+    ctx.isClaudeLaunch && !namesClaudeFolder && ctx.deps.prepareClaudeAuth
       ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeAccount)
       : null
   if (args.launchAgent === NINE_ROUTER_CODEX_AGENT && args.command) {

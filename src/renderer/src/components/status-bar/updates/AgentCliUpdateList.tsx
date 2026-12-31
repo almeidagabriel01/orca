@@ -10,14 +10,14 @@ import { agentCliProductName } from '@/components/agent-cli-update/agent-cli-pro
 import { openAgentCliUpdateFailure } from '@/components/agent-cli-update/agent-cli-update-failure-modal'
 import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import type { AgentCliHostStatus } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
-import { agentCliManualUpdate } from '../../../../../shared/agent-launch/installation/agent-cli-update'
+import { agentCliManualUpdate } from '#shared/agent-launch/installation/agent-cli-update'
 import {
   agentCliUpdateBusy,
   agentCliUpdateHostRows,
   agentCliUpdateStartable,
   type AgentCliUpdateHost,
   type AgentCliUpdateHostRow
-} from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
+} from '#shared/agent-launch/installation/agent-cli-update-runs'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import {
   AgentCliHostLabel,

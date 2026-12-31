@@ -1,3 +1,4 @@
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   agentSupportsChatAccountChoice
@@ -55,7 +56,7 @@ function AccountSelect({
   const rows = [
     {
       value: AGENT_CHAT_SYSTEM_ACCOUNT,
-      label: getSystemDefaultDisplayName(state) ?? t('accounts.ownLogin', "This computer's login")
+      label: getSystemDefaultDisplayName(state) ?? cliLoginLabel('claude', t)
     },
     ...accounts
   ]

@@ -8,19 +8,23 @@ import {
   selectOrchestrationPointerSequence
 } from '../terminal-pointer/mailbox-pointer-eligibility'
 import { runLifecycleWriteTransaction } from '../../db/lifecycle-write-transaction-runner'
-import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session/identity/orca-session-address-prefix'
+import { ORCA_SESSION_ADDRESS_PREFIX } from '#shared/agent-session/identity/orca-session-address-prefix'
 import { mailTakerKey, sessionMailTaker } from '../../db/messages/mail-taker'
 import { currentRunCoordinatorOrcaSessionId } from '../../db/runs/run-coordinator-orca-session'
 
 /** What a decision reads about a party (a taker key, or a linked worker's), read fresh by the caller. */
 export type QuestionPartyFacts = {
-  /** Its lead turn runs, or owes a queued send, with no person asked. Unreadable → false. */
+  /** Its lead turn runs, owes a queued send or left background work that may bring the answer, with
+   *  no person asked. Unreadable → false. */
   running(party: string): boolean
   /** Its turn waits on a person while it still reads this mailbox, so it may still
    *  answer what was asked there. Unreadable → false. */
   awaitsPerson(party: string, mailbox: string): boolean
   /** The mailboxes a delivery pass would hand this party mail from now; none when it can't attach. */
   mailboxes(party: string): readonly string[]
+  /** Its last turn is recorded as a success and it still takes this mailbox's mail, so it may
+   *  answer later (say, once its user has). Unknown → false. */
+  stillReads(party: string, mailbox: string): boolean
   /** A delivery pass is handing this mailbox's mail to the party right now (in memory, ended in a
    *  `finally`), so no durable row can hold a question after its handover settled or failed. */
   handingOver(party: string, mailbox: string): boolean
@@ -39,6 +43,8 @@ export type QuestionNotice = {
   reachable: boolean
   /** The terminal taker was seen here and has closed; never set for a fact that only can't be read. */
   gone?: boolean
+  /** Its taker's turn succeeded and it may still answer. */
+  takerStillReads: boolean
 }
 
 /** The question tables, worker asks first: telling one can wake a worker started for another. */
@@ -325,14 +331,14 @@ export function reconcileQuestions(
   for (const { messageId, kind } of candidates) {
     const table = QUESTION_TABLE[kind]
     const notice = runLifecycleWriteTransaction(db.db, 'agent_question_notice', () => {
+      // Only a worker stays waiting on a person; a bot's asker is told its question is held.
+      const mailbox = kind === 'bot' ? '' : (db.inbox.getMessageById(messageId)?.to_handle ?? '')
       // Decided again inside the write, so a commit that raced the reads above is seen; a worker
       // ask told just before can have woken the worker started for this one.
       if (
         busy(db, facts, taker) ||
         linkedWorking(db, facts, messageId) ||
-        // A bot's asker is told its question is held; a worker just stays waiting.
-        (kind !== 'bot' &&
-          facts.awaitsPerson(taker, db.inbox.getMessageById(messageId)?.to_handle ?? '')) ||
+        facts.awaitsPerson(taker, mailbox) ||
         (kind === 'bot' && passedOnWorking(db, facts, messageId))
       ) {
         return null
@@ -347,7 +353,8 @@ export function reconcileQuestions(
         messageId,
         taker,
         kind,
-        reachable: facts.mailboxes(taker).length > 0
+        reachable: facts.mailboxes(taker).length > 0,
+        takerStillReads: facts.stillReads(taker, mailbox)
       }
       if (write(decided) !== 'told') {
         return null

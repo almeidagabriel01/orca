@@ -3,7 +3,7 @@ import { STRUCTURED_AGENT_SESSION_CLOUD_WORKERS_METHODS } from './conversation/s
 import {
   SHARE_BY_ENVELOPE_SESSION,
   SHARE_BY_SESSION
-} from '../../../../../shared/bots/sharing/bot-share-rpc-methods'
+} from '#shared/bots/sharing/bot-share-rpc-methods'
 import { STRUCTURED_AGENT_SESSION_CANCEL_METHOD } from '../structured-agent-session-cancel-method'
 import { STRUCTURED_AGENT_SESSION_MCP_METHODS } from './catalog/structured-agent-session-mcp'
 import { STRUCTURED_AGENT_SESSION_MCP_APP_METHODS } from './catalog/structured-agent-session-mcp-app'
@@ -71,7 +71,7 @@ import {
   SendParams,
   SwitchAgentParams,
   UnsubscribeParams
-} from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
+} from '#shared/rpc-contract/structured-agent-session/structured-agent-session-params'
 import { sendStructuredAgentSessionForClient } from './conversation/structured-agent-session-send-compatibility'
 import { runConversationCommandForClient } from './conversation/structured-agent-session-conversation-command'
 import { refusingStructuredAgentSessionCreatesClosedFirst } from './creation/structured-agent-session-close-before-create'

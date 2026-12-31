@@ -56,7 +56,7 @@ export type RuntimeHostResourceResult =
   | { status: 'unreachable' }
   | { status: 'update-required' }
 
-export type RuntimeHostResourceCall = (environmentId: string) => Promise<unknown>
+type RuntimeHostResourceCall = (environmentId: string) => Promise<unknown>
 
 /** Paired servers that host at least one of this client's projects or folder workspaces. */
 export function collectRuntimeResourceEnvironmentIds(

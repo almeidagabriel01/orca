@@ -9,16 +9,16 @@ import { agentDetectionTargetForHost } from '@/lib/agent-session/launch/inventor
 import { agentTabLaunchWorkspace } from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 
-import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store/index'
 import {
   acquireAgentLaunchChoices,
   AgentLaunchChoiceCancelled
 } from '../inventory/host-chat-program-acquisition'
 import { agentChoicePending } from '../inventory/host-chat-program'
-import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
-import type { LaunchSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgentEnabled } from '#shared/agent-launch/catalog/tui-agent-selection'
+import type { LaunchSource } from '#shared/telemetry/schemas/telemetry-property-schemas'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import {
   adoptAgentSessionLaunchVerdict,
   planAgentSessionLaunch
@@ -34,8 +34,8 @@ import { nameHandoffContinuation } from './handoff-continued-on'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
-import { botOfHomeWorkspace } from '../../../../../../shared/bots/workspaces/bot-homes'
+} from '#shared/execution-host/execution-host'
+import { botOfHomeWorkspace } from '#shared/bots/workspaces/bot-homes'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { readAgentLaunchPreferencesForWorkspace } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'

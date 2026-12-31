@@ -53,7 +53,7 @@ export function remoteAskNotices(
 ): QuestionNoticeWriter {
   const db = runtime.parts.orchestration.getOrchestrationDb()
   const dropped = taker.startsWith('dropped:') ? taker.slice('dropped:'.length) : null
-  return ({ messageId, reachable }) => {
+  return ({ messageId, reachable, gone, takerStillReads }) => {
     const question = getRemoteOwnedQuestion(db, messageId)
     if (!question) {
       return 'told'
@@ -64,6 +64,9 @@ export function remoteAskNotices(
       endRemoteAsk(db, messageId, 'dropped')
       return 'told'
     }
+    if (dropped === null && !gone && question.held === 1) {
+      return 'held'
+    }
     if (dropped === null && reachable && remindQuestionHolder(runtime, taker, messageId)) {
       return 'reminded'
     }
@@ -71,6 +74,7 @@ export function remoteAskNotices(
       return 'sending'
     }
     sending.add(messageId)
+    const why = dropped ?? (takerStillReads ? 'turn-ended' : 'unanswered')
     // A reset while it was out leaves nothing here to record.
     const ended = (outcome: 'unanswered' | 'dropped') => {
       if (runtime.parts.orchestration.getOrchestrationDb() === db) {
@@ -85,7 +89,7 @@ export function remoteAskNotices(
         params: {
           to: `dispatch:${question.dispatch_id}`,
           subject: 'Re: Question',
-          body: workerAskNoticeText(question.run_id, dropped ?? 'unanswered'),
+          body: workerAskNoticeText(question.run_id, why),
           type: 'status',
           threadId: messageId
         },

@@ -1,11 +1,8 @@
 import { realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
-import type {
-  AiVaultListResult,
-  AiVaultSession
-} from '../../../shared/ai-vault/contracts/ai-vault-types'
-import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
-import { sessionFileExecutionNamespace } from '../../../shared/ai-vault/scanning/ai-vault-scope-cwd-match'
+import type { AiVaultListResult, AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
+import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
+import { sessionFileExecutionNamespace } from '#shared/ai-vault/scanning/ai-vault-scope-cwd-match'
 import { isWslBackedPath } from '../../wsl/filesystem/wsl-mapped-drive-last-known'
 import {
   hostPathsForRecordedCwd,

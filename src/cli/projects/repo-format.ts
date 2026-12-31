@@ -1,9 +1,9 @@
-import { branchRefLabels } from '../../shared/git/refs/branch-ref-label'
+import { branchRefLabels } from '#shared/git/refs/branch-ref-label'
 import { normalizeProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import type {
   RuntimeRepoList,
   RuntimeRepoSearchRefs
-} from '../../shared/worktree/catalog/runtime-worktree-contracts'
+} from '#shared/worktree/catalog/runtime-worktree-contracts'
 
 type RepoListRow = Pick<
   RuntimeRepoList['repos'][number],

@@ -8,7 +8,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   normalizeUsagePercentageDisplay,
   type UsagePercentageDisplay
-} from '../../../../../shared/agent-usage/display/usage-percentage-display'
+} from '#shared/agent-usage/display/usage-percentage-display'
 import { formatBareUsagePercentage } from './usage-percentage-label'
 import { usageFill, type UsageBarTone } from './usage-health-tone'
 import { SEVERITY_TEXT_CLASS } from './usage-pace-caption'
@@ -90,7 +90,7 @@ export function UsageValue({
   )
 }
 
-export function useUsageDisplayLabel(display: UsagePercentageDisplay): string {
+function useUsageDisplayLabel(display: UsagePercentageDisplay): string {
   const t = useTranslate()
   return display === 'used'
     ? t('auto.components.status.bar.AccountSwitchList.used', 'Used')

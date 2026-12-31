@@ -29,7 +29,7 @@ describe('Codex status switcher rows', () => {
       { accounts: [], activeAccountId: null },
       { runtime: 'host', wslDistro: null }
     )
-    expect(unnamed.targets[0]?.name).toBe("This computer's login")
+    expect(unnamed.targets[0]?.name).toBe('Codex CLI login')
   })
 
   const saved = (id: string, email: string, extra = {}) => ({

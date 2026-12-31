@@ -1,6 +1,6 @@
 import { isNineRouterAgent } from '#shared/nine-router/nine-router-contract'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
-import { isStructuredWorkerHandle } from '../../../../../../../shared/orchestration/workers/structured-worker-handle'
+import { isStructuredWorkerHandle } from '#shared/orchestration/workers/structured-worker-handle'
 import type { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
 import {
   findHeldWorkerResourceForPane,
@@ -9,6 +9,7 @@ import {
 import type { WorkerTerminalResourceRow } from '../../../../../orchestration/terminal-authority/release/worker-terminal-ownership'
 import type { AgentWorkersPart } from '../../../../../orchestration/workers/agent-workers-part'
 import { orchestrationTimestampToMs } from '../output/worker-output'
+import { nameCodexWorkerThread } from '../codex-worker-thread'
 
 // Optional because callers narrow `parts.workers`; every one passes that part, which has both.
 type ResumeCaptureWorkers = Pick<AgentWorkersPart, 'getExactWorkerProviderSession'> &
@@ -59,6 +60,7 @@ export function watchMovedWorkerResumeSessions(
       const owner = db && findHeldWorkerResourceForPane(db, paneKey)?.owner_dispatch_id
       if (db && owner) {
         captureReportedWorkerResumeSession(workers, db, owner)
+        nameCodexWorkerThread(db, owner)
       }
     }
   }

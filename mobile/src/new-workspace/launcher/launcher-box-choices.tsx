@@ -8,7 +8,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
-} from '../../../../src/shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import type { MobileCloudRunForm } from '../../cloud-run/use-mobile-cloud-run-form'
 import { HostKindIcon } from '../../components/icons/HostKindIcon'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
@@ -219,11 +219,13 @@ export function launcherPlaceChoice(
     }
   }
   return {
-    label: placement.missing
-      ? t('newWorkspace.launcher.placeGone', 'Choose a workspace')
-      : place
-        ? launcherPlaceName(place, selectedRepoIsGit, t)
-        : typedName || newWorkspaceLabel,
+    label: placement.loading
+      ? t('common.loading', 'Loading…')
+      : placement.missing
+        ? t('newWorkspace.launcher.placeGone', 'Choose a workspace')
+        : place
+          ? launcherPlaceName(place, selectedRepoIsGit, t)
+          : typedName || newWorkspaceLabel,
     icon: <LauncherPlaceIcon place={place} isGit={selectedRepoIsGit} size={15} />,
     menu:
       placement.places.length > 0 || placement.missing

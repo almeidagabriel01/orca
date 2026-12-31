@@ -1,3 +1,4 @@
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { hostSystemDefaultUsageId } from '#shared/agent-accounts/host-system-default-usage'
 import type {
   InactiveAccountUsage,
@@ -278,10 +279,10 @@ export function getOwnerUsageAccounts(
   const result: Partial<Record<ProviderId, UsageAccountEntry[]>> = {}
   const failed = ownerUsage.accounts?.failedProviders
   if (claudeState?.accounts.length && !failed?.includes('claude')) {
-    result.claude = claudeEntries(claudeState, ownerUsage, ownLoginLabel)
+    result.claude = claudeEntries(claudeState, ownerUsage, cliLoginLabel('claude', t))
   }
   if (codexState?.accounts.length && !failed?.includes('codex')) {
-    result.codex = codexEntries(codexState, ownerUsage, ownLoginLabel)
+    result.codex = codexEntries(codexState, ownerUsage, cliLoginLabel('codex', t))
   }
   const agy = remote ? ownerUsage.accounts?.antigravity : localRosters.antigravity
   if ((agy?.accounts.length || agy?.currentAccount) && !failed?.includes('antigravity')) {

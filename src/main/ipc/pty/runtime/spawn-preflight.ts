@@ -7,6 +7,7 @@ import {
 import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
+import { customCliNamesClaudeFolder } from '../../../claude-accounts/runtime-auth/pane-launch-account'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import { isValidTerminalTabId } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-id'
@@ -123,13 +124,16 @@ export async function prepareRuntimePtySpawn(
     args.launchAgent === NINE_ROUTER_CLAUDE_AGENT
       ? NINE_ROUTER_ACCOUNT_CHOICE
       : projectClaudeAccountChoiceForWorktree(ctx.deps.store, args.worktreeId)
-  args.env = await withClaudeProfileProjectTerminalEnv(
-    args.env,
-    ctx.codexSelectionTarget,
-    claudeAccount
-  )
+  const namesClaudeFolder = customCliNamesClaudeFolder(args.env, ctx.codexSelectionTarget)
+  if (!namesClaudeFolder) {
+    args.env = await withClaudeProfileProjectTerminalEnv(
+      args.env,
+      ctx.codexSelectionTarget,
+      claudeAccount
+    )
+  }
   ctx.claudeAuth =
-    ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
+    ctx.isClaudeLaunch && !namesClaudeFolder && ctx.deps.prepareClaudeAuth
       ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeAccount)
       : null
 

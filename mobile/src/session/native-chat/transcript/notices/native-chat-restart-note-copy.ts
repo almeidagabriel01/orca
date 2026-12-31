@@ -6,8 +6,8 @@ import {
   AGENT_SESSION_RESTART_CONTINUATION_REFUSED_NOTE as REFUSED,
   AGENT_SESSION_RESTART_CONTINUATION_UNCONFIRMED_NOTE as UNCONFIRMED,
   AGENT_SESSION_RESTART_NOT_CONNECTED_NOTE as NOT_CONNECTED
-} from '../../../../../../src/shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
-import { CLOUD_FOLLOW_MESSAGE } from '../../../../../../src/shared/agent-launch/cloud/cloud-run-contract'
+} from '#shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
+import { CLOUD_FOLLOW_MESSAGE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 
 const WORDS = new Map<string, (t: Translate) => string>([

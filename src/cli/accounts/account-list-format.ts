@@ -44,7 +44,7 @@ export function formatDataAccounts(label: string, state: ManagedDataAccountsStat
 export function formatAccountsBlock(label: string, block: AccountsBlock): string {
   const hostAccountId = block.activeAccountIdsByRuntime?.host ?? block.activeAccountId
   const systemName = block.systemDefaultDisplayName?.trim()
-  const system = `  system  ${systemName ? `${systemName} (System default)` : 'System default'}${hostAccountId === null ? ' (active)' : ''}`
+  const system = `  system  ${systemName ? `${systemName} (${label} CLI login)` : `${label} CLI login`}${hostAccountId === null ? ' (active)' : ''}`
   if (block.accounts.length === 0) {
     return `No managed ${label} accounts.\n${system}`
   }

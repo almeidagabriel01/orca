@@ -14,6 +14,7 @@ import { acquireAgentLaunchChoices } from '../../../agent-session/launch/invento
 import { useAppStore } from '@/store/index'
 import { emptyWorkspaceSettingsFor } from './host-empty-workspace-settings'
 import type { AppState } from '@/store/types'
+import { recordOrcaOpenedChat } from '@/store/native-chat/orca-opened-chats'
 import {
   getContextualAgentDetectionTargetKeyForWorktree,
   parseAgentDetectionTargetKey
@@ -215,7 +216,16 @@ export function openDefaultAgentChatInEmptyWorkspace(
     worktreeId,
     initialCwd,
     launchSource: 'unknown',
-    agentSessionLaunchPlan,
+    agentSessionLaunchPlan: {
+      ...agentSessionLaunchPlan,
+      begin: (hooks, target) => {
+        const handle = agentSessionLaunchPlan.begin(hooks, target)
+        if (handle) {
+          recordOrcaOpenedChat(handle.sessionId)
+        }
+        return handle
+      }
+    },
     pendingActivationSpawn: true,
     // A project that asked for chat still wants its agent: the host's "no" opens its terminal.
     ...(host.projectSurface ? {} : { onStructuredHostDeclined: () => ({ opened: seedShell() }) })

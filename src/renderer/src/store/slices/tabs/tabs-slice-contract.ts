@@ -5,8 +5,8 @@ import type {
   TabDock,
   TabGroup,
   TabGroupLayoutNode
-} from '../../../../../shared/workspace-layout/tab-groups/tab-types'
-import type { WorkspaceSessionState } from '../../../../../shared/workspace-session/workspace-session-state-types'
+} from '#shared/workspace-layout/tab-groups/tab-types'
+import type { WorkspaceSessionState } from '#shared/workspace-session/workspace-session-state-types'
 import type { WorkspaceSessionHydrationOptions } from '@/lib/workspace/persistence/workspace-session-hydration-keys'
 import type { TabLabelUpdate } from './tab-group-state'
 
@@ -104,7 +104,7 @@ export type TabsSlice = {
     /** Explicit true stamps a workspace visit, false updates selection only. Omit to deduplicate repeated tab focus. */
     opts?: { preservePreview?: boolean; worktreeId?: string; recordFocus?: boolean }
   ) => void
-  closeUnifiedTabs: (tabIds: readonly string[]) => void
+  closeUnifiedTabs: (tabIds: readonly string[], opts?: { pinConfirmed?: boolean }) => void
   closeUnifiedTab: (
     tabId: string,
     opts?: {

@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import type { MemorySnapshot } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { MemorySnapshot } from '#shared/diagnostics/process-stats-types'
 import type {
   UnifiedProjectGroup,
   UnifiedWorktreeRow,

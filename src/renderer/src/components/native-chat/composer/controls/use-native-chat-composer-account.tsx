@@ -1,3 +1,4 @@
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
@@ -58,7 +59,7 @@ function pinnedAccount(
     return undefined
   }
   if (choice === AGENT_CHAT_SYSTEM_ACCOUNT) {
-    return { name: t('accounts.ownLogin', "This computer's login") }
+    return { name: cliLoginLabel(agent === 'codex' ? 'codex' : 'claude', t) }
   }
   const saved = accounts?.[agent === 'codex' ? 'codex' : 'claude'].accounts
   const account = saved?.find(({ id }) => id === choice)

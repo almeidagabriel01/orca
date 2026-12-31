@@ -64,6 +64,7 @@ export function restartActionRows(
     store: { getRecord: (sessionId: string) => AgentSessionRecord | null }
     workerDispatchesSettled?: (record: AgentSessionRecord) => boolean
     ephemeralSession?: (sessionId: string) => boolean
+    chatPaused?: (sessionId: string) => boolean
   },
   audience: StructuredAgentSessionRestartAudience | undefined,
   sessionIds: readonly string[] | undefined,
@@ -79,7 +80,12 @@ export function restartActionRows(
       (sessionIds === undefined || sessionIds.includes(row.sessionId)) &&
       row.recordedAt >= recordedSince &&
       // Look around and Tidy-up are background runs, not interrupted user requests.
-      !(automatic && (finishedWorker(row.sessionId) || deps.ephemeralSession?.(row.sessionId)))
+      !(
+        automatic &&
+        (finishedWorker(row.sessionId) ||
+          deps.ephemeralSession?.(row.sessionId) ||
+          deps.chatPaused?.(row.sessionId))
+      )
   )
 }
 
@@ -89,7 +95,7 @@ export type StructuredAgentSessionResumableSet = {
   superseded: AgentSessionResumeMarker[]
 }
 
-export type StructuredAgentSessionResumeSetInput = {
+type StructuredAgentSessionResumeSetInput = {
   markers: readonly AgentSessionResumeMarker[]
   getRecord: (sessionId: string) => AgentSessionRecord | null
   supportsRecord: (record: AgentSessionRecord) => boolean

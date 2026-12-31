@@ -1,14 +1,15 @@
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
-import { getCodexAccountDisplayLabel } from '../../../../../../shared/agent-accounts/codex-account-display-label'
-import { getSystemDefaultDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { getCodexAccountDisplayLabel } from '#shared/agent-accounts/codex-account-display-label'
+import { getSystemDefaultDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import {
   getCodexAccountSwitchLaneMatcher,
   isForeignMachineCodexPtyId,
   isLocalCodexSelectionLaneKey
 } from '../codex-pane-selection-lane'
-import type { CodexAccountSelectionTarget } from '../../../../../../shared/agent-accounts/codex/codex-selection-lane'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { CodexAccountSelectionTarget } from '#shared/agent-accounts/codex/codex-selection-lane'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { collectScopedCodexPanes, scanCodexPanes } from './codex-pane-scan'
 import type { CodexPaneScanResult } from './codex-pane-scan'
 
@@ -238,7 +239,7 @@ export function resolveCodexRestartPromptAccountLabel(
   ownLoginName?: string
 ): string {
   if (accountId == null) {
-    return ownLoginName ?? translate('accounts.ownLogin', "This computer's login")
+    return ownLoginName ?? cliLoginLabel('codex', translate)
   }
   const accounts = [
     ...knownAccounts,

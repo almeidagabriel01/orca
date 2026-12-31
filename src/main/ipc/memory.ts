@@ -25,7 +25,8 @@ import {
   describeHeavyJobForMove,
   localRepos
 } from '../job-scheduler/host-heavy-job-move'
-import { countHiddenBrowserPages, readPerfNoticeSignals } from '../perf-notices/perf-notice-signals'
+import { countHiddenBrowserPages } from '../perf-notices/hidden-browser-pages'
+import { readPerfNoticeSignals } from '../perf-notices/perf-notice-signals'
 
 import {
   assertResourceViewVisible,

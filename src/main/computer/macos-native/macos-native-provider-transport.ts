@@ -14,7 +14,7 @@ import { RuntimeClientError } from '../runtime-client-error'
 
 const HELPER_CONNECT_TIMEOUT_MS = 10_000
 
-export type StartedMacOSProviderSocket = {
+type StartedMacOSProviderSocket = {
   socket: net.Socket
   socketDirectory: string
   socketPath: string
@@ -28,7 +28,7 @@ export function isMacOS13OrNewer(): boolean {
 }
 
 // Suppress stale socket errors without retaining the client or crashing the process.
-export function ignoreStaleSocketError(): void {}
+function ignoreStaleSocketError(): void {}
 
 export function attachMacOSNativeProviderSocketListeners(
   socket: net.Socket,
@@ -71,10 +71,7 @@ export class NativeProviderLineBuffer {
   }
 }
 
-export function consumeNativeProviderLines(
-  buffer: string,
-  handleLine: (line: string) => void
-): string {
+function consumeNativeProviderLines(buffer: string, handleLine: (line: string) => void): string {
   let remaining = buffer
   while (true) {
     const newline = remaining.indexOf('\n')

@@ -290,7 +290,7 @@ async function inheritRemoteRetryWorktree(
   return { worktree: `id:${prior.worktreeId}`, inheritedWorktree: true }
 }
 
-function resolveLauncher(launchers: AgentLaunchers, selector: string): string | undefined {
+export function resolveLauncher(launchers: AgentLaunchers, selector: string): string | undefined {
   if (isTuiAgent(selector)) {
     return selector
   }

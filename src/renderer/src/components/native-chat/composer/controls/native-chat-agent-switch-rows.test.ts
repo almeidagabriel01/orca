@@ -80,10 +80,10 @@ describe('accountMenuModel Claude accounts', () => {
     expect(pinned.currentLabel).toBe('Borage')
   })
 
-  it('names an own login with no email as this computer and never says System default', () => {
+  it('names an own login with no email after its CLI and never says System default', () => {
     const m = model(claude(null))
     expect(m.rows[0]).toMatchObject({
-      label: "This computer's login",
+      label: 'Claude CLI login',
       isDefault: true
     })
     expect(m.rows.map((row) => row.label).join()).not.toMatch(/System default|Follow the host/)

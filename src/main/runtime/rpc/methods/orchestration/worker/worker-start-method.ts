@@ -33,6 +33,7 @@ import { checkedWorkerOrigin, withCheckedWorkerOrigin } from '../../bots/items/w
 import { withCloudWorkerAgent } from './start/cloud/cloud-worker-start'
 import { decideStartMode, noteTerminalFallbackInBackground } from './start/worker-chat-lineage'
 import { withKeepOpenDefault } from './start/worker-keep-open-default'
+import { withBotWorkerLaunchDefaults } from './start/worker-bot-launch-defaults'
 import { withRetryWorkerLaunchDefaults } from './start/worker-retry-launch-defaults'
 import type { WorkerStartContext, WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
@@ -338,7 +339,7 @@ export async function prepareWorkerStart(
     }
   }
   return {
-    params,
+    params: followUp ? params : withBotWorkerLaunchDefaults(runtime, orchestrationCaller, params),
     followUp,
     coordinator,
     bindRun,

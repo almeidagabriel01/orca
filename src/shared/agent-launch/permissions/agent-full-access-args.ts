@@ -10,7 +10,7 @@ import { agentPermissionArgs } from './tui-agent-permission-choice'
 import { analyzeAgentChoiceWords } from './agent-permission-args'
 import { permissionEnvNameMatches } from './agent-permission-env'
 import { isAgentFullAccessBlocked } from './agent-full-access-policy'
-import type { FullAccessForm } from './agent-full-access-flags'
+import { foldQoderWord, type FullAccessForm } from './agent-full-access-flags'
 import { EXTRA_FULL_ACCESS_FORMS, isCodexCli } from './agent-full-access-forms'
 import { YOLO_TUI_AGENT_ARGS, YOLO_TUI_AGENT_ENV } from './tui-agent-permissions'
 
@@ -118,6 +118,7 @@ function fullAccessRanges(
   const forms = fullAccessForms(agent)
   const tokens = all.slice(first)
   const { roles } = analyzeAgentChoiceWords(agent, tokens)
+  const compared = agent === 'qoder' || agent === 'qoder-cn' ? tokens.map(foldQoderWord) : tokens
   const ranges: TokenRange[] = []
   for (let index = 0; index < tokens.length; index += 1) {
     // A `--` that is another option's value ends nothing.
@@ -127,7 +128,7 @@ function fullAccessRanges(
     if (endsAtTerminator && tokens[index] === '--') {
       break
     }
-    const length = fullAccessLength(agent, forms, tokens, index)
+    const length = fullAccessLength(agent, forms, compared, index)
     if (length) {
       ranges.push([first + index, first + index + length])
       index += length - 1

@@ -4,7 +4,7 @@ import type { SessionTabProps } from '../chat/structured-session-tab-rename'
 import { windowOwns } from '../person/person-workspace-target'
 import { paneLayoutEditIsNoOp, type HeadlessPaneLayoutEdit } from './headless-pane-layout-edit'
 
-export type PublishedHeadlessTabsHost = {
+type PublishedHeadlessTabsHost = {
   getSnapshot(worktreeId: string): RuntimeMobileSessionTabsSnapshot | undefined
   publish(worktreeId: string, snapshot: RuntimeMobileSessionTabsSnapshot): void
   hasAuthoritativeWindow(): boolean

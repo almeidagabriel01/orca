@@ -35,7 +35,7 @@ async function readSystemCodexIdentity(): Promise<AccountIdentity> {
   return { email: identity?.email, organization: identity?.workspaceAccountId }
 }
 
-export function sessionAccountUsageOffer(
+function sessionAccountUsageOffer(
   record: AgentSessionRecord,
   settings: Partial<
     Pick<
@@ -154,7 +154,7 @@ const READERS: Partial<Record<string, SessionAccountUsageReader>> = {
   antigravity: readAntigravityAccountUsage
 }
 
-export async function readSessionAccountUsage(request: Request): Promise<AgentSessionAccountUsage> {
+async function readSessionAccountUsage(request: Request): Promise<AgentSessionAccountUsage> {
   const reader = READERS[request.record.provider]
   if (!reader) {
     return { status: 'failed' }

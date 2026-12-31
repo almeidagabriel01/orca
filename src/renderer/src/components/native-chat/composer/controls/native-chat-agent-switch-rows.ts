@@ -1,3 +1,4 @@
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { primarySections } from '@/components/status-bar/usage/usage-headline-sections'
@@ -199,7 +200,7 @@ export function accountMenuModel(input: ModelInput): AccountMenuModel {
   const claudeName = structuredAgentLabel('claude')
   const named = (name: string, account: string): string => `${name} · ${account}`
   const hostAccount = t('components.native-chat.agentSwitch.hostAccount', 'Host account')
-  const ownLogin = t('accounts.ownLogin', "This computer's login")
+  const ownLogin = cliLoginLabel(agent === 'codex' ? 'codex' : 'claude', t)
 
   const claude =
     input.accounts && !input.accounts.failedProviders?.includes('claude')

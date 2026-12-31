@@ -233,12 +233,7 @@ export function createHostSwitchHandoverHooks(
         return failSwitch(ctx, sessionId, session, record, submission, target.agent, initialRefusal)
       }
       const modeFor = (pick: NonNullable<typeof target>, from: typeof record) =>
-        queuedPickPermissionMode(
-          pick.agent,
-          pick.permissionMode,
-          from,
-          ctx.deps.configuredPermissionMode
-        )
+        queuedPickPermissionMode(pick.agent, pick.permissionMode, from, ctx.deps)
       const mode = modeFor(target, record)
       const recoveryModel = recovering ? (target.options?.model ?? '') : ''
       const flightKey = `${sessionId}:${target.agent}:${mode ?? ''}:${target.accountChoice ?? ''}:${recoveryModel}`

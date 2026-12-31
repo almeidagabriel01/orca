@@ -18,6 +18,7 @@ import {
   DEFAULT_LEFT_SIDEBAR_TINT_OPACITY
 } from '../sidebar-list/appearance/left-sidebar-appearance'
 import { DEFAULT_SOURCE_CONTROL_GROUP_ORDER } from '../source-control/listing/source-control-group-order'
+import { DECLARED_DEFAULTS } from './declared-settings'
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../terminal/replay/terminal-scrollback-policy'
 import { CLOUD_WORKERS_PER_CHAT_DEFAULT } from '../orchestration/workers/cloud-workers-per-chat'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
@@ -200,10 +201,7 @@ export function buildDefaultSettings(args: {
     diffDefaultView: 'inline',
     diffGuessFileEncoding: true,
     diffFileEncoding: 'utf8',
-    diffWordWrap: false,
-    diffShowWhitespace: false,
-    diffCollapseUnchangedRegions: false,
-    combinedDiffFileTreeVisibleByDefault: false,
+    ...DECLARED_DEFAULTS,
     prBotAuthorOverrides: [],
     promptCacheTimerEnabled: false,
     promptCacheTtlMs: 300_000,
@@ -239,6 +237,7 @@ export function buildDefaultSettings(args: {
     alwaysForceDeleteWorktrees: false,
     alwaysForceDeletePreservedBranches: false,
     skipCloseTerminalWithRunningProcessConfirm: false,
+    skipDeleteThreadConfirm: false,
     skipDeleteAutomationConfirm: false,
     skipDeleteArtifactConfirm: false,
     skipDeleteChatConfirm: false,

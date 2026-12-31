@@ -42,6 +42,8 @@ const PLAIN_FIELDS = [
   'ownLogin',
   'conversationName',
   'conversationNameSource',
+  'movedFrom',
+  'unused',
   'sleptAt',
   'turnOutcome',
   'interruptedTurnKey',
@@ -96,6 +98,7 @@ export function structuredStatusSummariesEqual(
     botLatestRequestsEqual(a.botLatestRequest, b.botLatestRequest) &&
     agentSessionForkNamingEqual(a.forkedFrom, b.forkedFrom) &&
     agentSessionContinuedToEqual(a.continuedTo, b.continuedTo) &&
+    fieldsEqual(a.movedTo, b.movedTo, ['state', 'installationId', 'sessionId']) &&
     agentSessionBackgroundTasksEqual(a.backgroundTasks, b.backgroundTasks) &&
     structuredStatusChildrenEqual(a.children, b.children) &&
     agentProviderSessionsEqual(undefined, a.providerSession, b.providerSession)

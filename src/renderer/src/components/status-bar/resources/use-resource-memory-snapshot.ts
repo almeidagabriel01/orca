@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAppStore } from '../../../store/index'
-import { isResourceViewInactive } from '../../../../../shared/diagnostics/resource-view-admission'
+import { isResourceViewInactive } from '#shared/diagnostics/resource-view-admission'
 import { MEMORY_SNAPSHOT_UNAVAILABLE_ERROR } from './resource-sessions-error-state'
 
 /** How often every open Resource Manager view re-reads its hosts. */

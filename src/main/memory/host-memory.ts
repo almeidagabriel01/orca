@@ -3,11 +3,8 @@ import type { ProcessResult } from '@orca/process-host/process-spec'
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
-import type {
-  HostAvailableMemorySource,
-  HostMemory
-} from '../../shared/diagnostics/process-stats-types'
+import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
+import type { HostAvailableMemorySource, HostMemory } from '#shared/diagnostics/process-stats-types'
 import { collectHostMachineTotals } from './host-machine-totals'
 
 const MEMORY_PRESSURE_TIMEOUT_MS = 1_000

@@ -4,6 +4,7 @@ import {
   agentSessionContinuedToEqual,
   readAgentSessionContinuedTo
 } from '../lifecycle/records/agent-session-continued-to'
+import { AgentSessionMovedToSchema } from '../lifecycle/agent-session-moved-to'
 import type {
   AgentSessionConversationName,
   AgentSessionNamingError,
@@ -88,11 +89,16 @@ function readNamingNote(value: unknown): AgentSessionConversationName | null {
     return null
   }
   const agent = 'agent' in value ? value.agent : undefined
+  const movedTo =
+    'movedTo' in value ? AgentSessionMovedToSchema.safeParse(value.movedTo).data : undefined
+  const movedFrom = 'movedFrom' in value ? value.movedFrom : undefined
   return {
     sessionId: value.sessionId,
     conversationName: name,
     ...(namingError ? { namingError } : {}),
     ...(typeof agent === 'string' && agent && agent.length <= 64 ? { agent } : {}),
+    ...(movedTo ? { movedTo } : {}),
+    ...(typeof movedFrom === 'string' && movedFrom ? { movedFrom } : {}),
     // Provenance only from a frame that also says whether the chat is a fork.
     ...(forkedFrom !== undefined
       ? {
@@ -100,7 +106,8 @@ function readNamingNote(value: unknown): AgentSessionConversationName | null {
           ...('conversationNameSource' in value && value.conversationNameSource === 'user'
             ? { conversationNameSource: 'user' as const }
             : {}),
-          ...(continuedTo ? { continuedTo } : {})
+          ...(continuedTo ? { continuedTo } : {}),
+          ...('unused' in value && value.unused === true ? { unused: true as const } : {})
         }
       : {})
   }
@@ -117,6 +124,10 @@ function sameNamingNote(
     a.namingError?.failedAt === b.namingError?.failedAt &&
     a.conversationNameSource === b.conversationNameSource &&
     a.agent === b.agent &&
+    a.movedTo?.state === b.movedTo?.state &&
+    a.movedTo?.sessionId === b.movedTo?.sessionId &&
+    a.movedFrom === b.movedFrom &&
+    a.unused === b.unused &&
     'forkedFrom' in a === 'forkedFrom' in b &&
     agentSessionForkNamingEqual(a.forkedFrom, b.forkedFrom) &&
     agentSessionContinuedToEqual(a.continuedTo, b.continuedTo)
@@ -156,18 +167,18 @@ function forEachChangedNamingNote(
 }
 
 /** In-place update for live status feeds holding tens of thousands of historical names: mutates only
- *  changed entries so a single rename never clones the whole Map. Returns true when any entry changed. */
+ *  changed entries so a single rename never clones the whole Map. Returns the changed entries. */
 export function applyAgentSessionConversationNames(
   names: Map<string, AgentSessionConversationName>,
   event: AgentSessionStatusEvent
-): boolean {
-  let changed = false
+): AgentSessionConversationName[] {
+  const changed: AgentSessionConversationName[] = []
   forEachChangedNamingNote(
     (sessionId) => names.get(sessionId),
     event,
     (note) => {
       names.set(note.sessionId, note)
-      changed = true
+      changed.push(note)
     }
   )
   return changed

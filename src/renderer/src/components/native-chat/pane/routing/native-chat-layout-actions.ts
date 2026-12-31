@@ -4,11 +4,11 @@ import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store'
 import { requestActiveTerminalPaneSplit } from '@/components/tab-bar/pane-actions/request-active-terminal-pane-split'
 import { openNewTerminalTabInWorkspace } from '@/store/terminals/tabs/creation/terminal-active-workspace-creation'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
 import type { NativeChatSplitDirection } from './native-chat-pane-shortcut'
 
-export type NativeChatSplitTarget =
+type NativeChatSplitTarget =
   | { kind: 'terminal-pane'; terminalTabId: string }
   | { kind: 'workspace-tab'; unifiedTabId: string; groupId: string }
 

@@ -19,6 +19,7 @@ export type StructuredAgentSessionRestartResumeDeps = Pick<
   | 'agents'
   | 'journalDatabase'
   | 'ephemeralSession'
+  | 'chatPaused'
   | 'workerDispatchesSettled'
   | 'resolveWorkspacePath'
 >

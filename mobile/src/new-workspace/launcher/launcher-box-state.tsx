@@ -1,12 +1,13 @@
 import { launcherAddMenu } from './launcher-add-menu'
-import { cloudMissesFiles } from '../../../../src/shared/agent-launch/cloud/cloud-local-files'
-import { AGENT_LAUNCH_PROMPT_CARRY_RUNTIME_CAPABILITY } from '../../../../src/shared/agent-launch/contracts/agent-launch-runtime-capability'
+import { cloudMissesFiles } from '#shared/agent-launch/cloud/cloud-local-files'
+import { AGENT_LAUNCH_PROMPT_CARRY_RUNTIME_CAPABILITY } from '#shared/agent-launch/contracts/agent-launch-runtime-capability'
 import { Keyboard } from 'react-native'
 import { MobileBotAvatar } from '../../bots/avatars/MobileBotAvatar'
 import { newWorktreeAgentOptionFor } from '../creation/runtime/new-worktree-agent-selection'
 import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import { LauncherAgentIcon, type LauncherBoxModel } from './LauncherBox'
 import { botsNamed, launcherBotQuery, withoutBotQuery } from './launcher-bot-query'
+import { PROMPT_NEEDS_NEWER_HOST } from '../creation/create-error-words'
 import {
   launcherDetailsChanged,
   launcherPlaceChoice,
@@ -77,7 +78,14 @@ function launcherAgentButton(
 }
 
 /** A pick that went away speaks over how the last start went. */
-function launcherNotice({ t, bots, placement, error, groupPick }: LauncherBoxArgs): string {
+function launcherNotice({
+  t,
+  bots,
+  placement,
+  error,
+  groupPick,
+  reachable
+}: LauncherBoxArgs): string {
   if (bots.missing) {
     return t(
       'newWorkspace.launcher.botGone',
@@ -88,9 +96,12 @@ function launcherNotice({ t, bots, placement, error, groupPick }: LauncherBoxArg
     return groupPick.missingNotice
   }
   if (bots.away || (!bots.recipient && groupPick.missingName)) {
-    return t('projectAdmission.hostUnavailable', 'That computer isn’t reachable')
+    // The line under the box says so of the launcher's own computer.
+    return reachable.desktop
+      ? t('projectAdmission.hostUnavailable', 'That computer isn’t reachable')
+      : ''
   }
-  return !bots.recipient && placement.missing
+  return !bots.recipient && placement.missing && !placement.loading
     ? t(
         'newWorkspace.launcher.placeGoneNotice',
         'That workspace is no longer there. Choose where to start.'
@@ -167,12 +178,7 @@ export function launcherBoxState(args: LauncherBoxArgs): {
         needsPromptSupport &&
         !args.projectCapabilities?.includes(AGENT_LAUNCH_PROMPT_CARRY_RUNTIME_CAPABILITY)
       ) {
-        setError(
-          t(
-            'newWorkspace.launcher.promptNeedsUpdate',
-            'Update Orca on that computer to send a task at launch.'
-          )
-        )
+        setError(PROMPT_NEEDS_NEWER_HOST)
         return
       }
       if (

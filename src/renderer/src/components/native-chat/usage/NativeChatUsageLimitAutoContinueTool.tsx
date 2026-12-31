@@ -13,14 +13,19 @@ import {
 export function AutoContinueLabeledTool({
   auto,
   autoTime,
+  agent,
   disabled = false
 }: {
   auto: NativeChatUsageLimitAutoContinueState
   autoTime: string | null
+  /** The chat's agent, whose own automatic switching choice this follows. */
+  agent?: string
   disabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const settingOn = useAppStoreKey('settings', continuesAfterUsageLimit)
+  const settingOn = useAppStoreKey('settings', (settings) =>
+    continuesAfterUsageLimit(settings, agent)
+  )
   const scheduled = auto.kind === 'scheduled'
   // Off with the setting off: the clock turns it on here, and the host schedules this chat. The
   // host also says off for a chat it can't continue while the setting is on; that opens Settings.

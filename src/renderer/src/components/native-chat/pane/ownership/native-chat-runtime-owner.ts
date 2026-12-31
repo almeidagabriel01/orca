@@ -7,7 +7,7 @@ import {
 } from '@/store/workspaces/floating/floating-tab-host'
 import type { AppState } from '@/store/types'
 
-export type NativeChatRuntimeOwnerState = Pick<AppState, 'tabsByWorktree'> &
+type NativeChatRuntimeOwnerState = Pick<AppState, 'tabsByWorktree'> &
   FloatingTabHostState &
   WorktreeRuntimeOwnerState
 

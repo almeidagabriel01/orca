@@ -16,7 +16,7 @@ import {
   type StructuredAgentSessionForkSource,
   type StructuredAgentSessionResumeSource
 } from '../../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-create'
-import { structuredAgentSessionSendBody } from '../../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
+import { structuredAgentSessionSendBody } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 import { structuredSessionOperationId } from './structured-session-operation-id'
 import { readAgentSessionErrorRefusal } from '../../../../../src/shared/agent-session/failures/agent-session-write-failure'
 import {
@@ -24,8 +24,10 @@ import {
   type AgentSessionRefusalReference
 } from '../../../../../src/shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentCreateSupportReply } from '../../../../../src/shared/agent-session/lifecycle/operations/structured-agent-create-support-reply'
-import { formatAgentTypeLabel } from '../../../../../src/shared/agent-status/presentation/agent-type-label'
-import type { CloudChatAgent } from '../../../../../src/shared/agent-launch/cloud/cloud-chat-agent'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { TUI_AGENT_DISPLAY_NAMES } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
+import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { hasRuntimeRpcErrorCode } from '../../../../../src/shared/remote-runtime/rpc/runtime-rpc-error-code'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import {
@@ -72,13 +74,13 @@ type CreateSource = {
 
 /** What createSupport is asked about resuming: whether another terminal still runs it, apart from
  *  the panes the phone closes first. */
-export type MobileStructuredResumePreflight = {
+type MobileStructuredResumePreflight = {
   providerSessionId: string
   closingPaneKeys?: string[]
 }
 
 function createParamsFor(
-  agent: TuiAgent,
+  agent: string,
   worktree: string,
   source: CreateSource,
   tabPlacement: StructuredAgentSessionCreateParams['tabPlacement']
@@ -94,27 +96,29 @@ function createParamsFor(
 }
 
 function unknownCreateResult(
-  agent: TuiAgent | CloudChatAgent,
-  error: unknown
+  agent: string,
+  error: unknown,
+  agentLabel?: string
 ): MobileStructuredAgentCreateResult {
   const message = error instanceof Error ? error.message.trim() : ''
-  return { kind: 'unknown', message: message || unconfirmedMessage(agent) }
+  return { kind: 'unknown', message: message || unconfirmedMessage(agent, agentLabel) }
 }
 
 // Only definitive refusal permits failure/fallback; uncertain creates may already own a session and must not create a sibling.
 function classifyCreateRefusal(
-  agent: TuiAgent | CloudChatAgent,
+  agent: string,
   code: string,
   message: string,
   refusal?: AgentSessionRefusalReference,
-  definitive = false
+  definitive = false,
+  agentLabel?: string
 ): MobileStructuredAgentCreateResult {
   if (!definitive && !isDefinitiveAgentSessionCreateRefusal(code)) {
-    return unknownCreateResult(agent, new Error(message))
+    return unknownCreateResult(agent, new Error(message), agentLabel)
   }
   return {
     kind: 'failed',
-    message: offlineRefusalMessage(refusal) ?? (message || failedMessage(agent)),
+    message: offlineRefusalMessage(refusal) ?? (message || failedMessage(agent, agentLabel)),
     ...(refusal ? { refusal } : {})
   }
 }
@@ -185,6 +189,26 @@ export async function createMobileStructuredAgentSession(
   )
 }
 
+/** Starts a custom ACP chat directly via `agentSession.create`, without terminal fallback. */
+export function createMobileCustomStructuredAgentSession(
+  client: RpcClient,
+  worktreeId: string,
+  agent: string,
+  options?: {
+    agentLabel?: string
+    tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
+  }
+): Promise<MobileStructuredAgentCreateResult> {
+  return requestStructuredAgentSessionCreate(
+    client,
+    `id:${worktreeId}`,
+    agent,
+    {},
+    options?.tabPlacement,
+    options?.agentLabel
+  )
+}
+
 /** Asks the host whether a chat may take over a terminal's conversation, before anything closes. */
 export function preflightMobileStructuredAgentResume(
   client: RpcClient,
@@ -234,12 +258,13 @@ export function forkMobileStructuredAgentSession(
 function requestStructuredAgentSessionCreate(
   client: RpcClient,
   worktree: string,
-  agent: TuiAgent,
+  agent: string,
   source: CreateSource = {},
-  tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
+  tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement'],
+  agentLabel?: string
 ): Promise<MobileStructuredAgentCreateResult> {
   const params = createParamsFor(agent, worktree, source, tabPlacement)
-  return sendStructuredAgentSessionCreate(client, agent, params, source)
+  return sendStructuredAgentSessionCreate(client, agent, params, source, agentLabel)
 }
 
 /** The create of a cloud chat, built once so a retry after a lost reply can't make a second one. */
@@ -269,9 +294,10 @@ export function prepareMobileCloudChat(
 
 export async function sendStructuredAgentSessionCreate(
   client: RpcClient,
-  agent: TuiAgent | CloudChatAgent,
+  agent: string,
   params: StructuredAgentSessionCreateParams,
-  { forkFrom, resumeFrom }: CreateSource = {}
+  { forkFrom, resumeFrom }: CreateSource = {},
+  agentLabel?: string
 ): Promise<MobileStructuredAgentCreateResult> {
   rememberMobileCreatedStructuredSession(params.envelope.sessionId, params.worktree)
   let response
@@ -291,13 +317,13 @@ export async function sendStructuredAgentSessionCreate(
       })
     } catch (retryError) {
       // A second transport error cannot disprove the first attempt committed.
-      return unknownCreateResult(agent, retryError)
+      return unknownCreateResult(agent, retryError, agentLabel)
     }
   }
 
   // Inspect malformed replies as unconfirmed rather than classifying them as refusals.
   if (!response || typeof response !== 'object' || typeof response.ok !== 'boolean') {
-    return unknownCreateResult(agent, new Error(unconfirmedMessage(agent)))
+    return unknownCreateResult(agent, new Error(unconfirmedMessage(agent, agentLabel)), agentLabel)
   }
   if (!response.ok) {
     const error = response.error as { code?: unknown; message?: unknown } | null | undefined
@@ -307,13 +333,17 @@ export async function sendStructuredAgentSessionCreate(
       typeof error.code !== 'string' ||
       typeof error.message !== 'string'
     ) {
-      return unknownCreateResult(agent, new Error(unconfirmedMessage(agent)))
+      return unknownCreateResult(
+        agent,
+        new Error(unconfirmedMessage(agent, agentLabel)),
+        agentLabel
+      )
     }
-    return classifyCreateRefusal(agent, error.code, error.message)
+    return classifyCreateRefusal(agent, error.code, error.message, undefined, false, agentLabel)
   }
   const result = response.result as AgentSessionMutationResult<AgentSessionAttachResult>
   if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
-    return unknownCreateResult(agent, new Error(unconfirmedMessage(agent)))
+    return unknownCreateResult(agent, new Error(unconfirmedMessage(agent, agentLabel)), agentLabel)
   }
   if (!result.ok) {
     if (
@@ -322,7 +352,11 @@ export async function sendStructuredAgentSessionCreate(
       typeof result.refusal.code !== 'string' ||
       typeof result.refusal.message !== 'string'
     ) {
-      return unknownCreateResult(agent, new Error(unconfirmedMessage(agent)))
+      return unknownCreateResult(
+        agent,
+        new Error(unconfirmedMessage(agent, agentLabel)),
+        agentLabel
+      )
     }
     const refusedBeforeCommit =
       !priorCreateOutcomeUnknown && result.refusal.createAttemptRefusedBeforeCommit === true
@@ -332,12 +366,15 @@ export async function sendStructuredAgentSessionCreate(
       (isAgentSessionForkSourceAdmissionRefusal(result.refusal) ||
         isAgentSessionCreateAdmissionRefusal(result.refusal))
     ) {
+      const displayName =
+        agentLabel?.trim() ||
+        (isTuiAgent(agent) ? TUI_AGENT_DISPLAY_NAMES[agent] : formatAgentTypeLabel(agent))
       return {
         kind: 'failed',
         message:
           agentSessionForkSourceFailureWords(
             result.refusal.message,
-            formatAgentTypeLabel(agent),
+            displayName,
             sayMobileAgentSessionFailure
           ) ?? result.refusal.message
       }
@@ -351,7 +388,8 @@ export async function sendStructuredAgentSessionCreate(
       // A resume or offline project refused before commit created nothing, so it says why.
       (!!resumeFrom || offlineRefusalMessage(refusal) !== null) &&
         refusedBeforeCommit &&
-        isAgentSessionCreateAdmissionRefusal(result.refusal)
+        isAgentSessionCreateAdmissionRefusal(result.refusal),
+      agentLabel
     )
   }
   if (
@@ -359,7 +397,7 @@ export async function sendStructuredAgentSessionCreate(
     typeof result.value.sessionId !== 'string' ||
     !result.value.sessionId.trim()
   ) {
-    return unknownCreateResult(agent, new Error(unconfirmedMessage(agent)))
+    return unknownCreateResult(agent, new Error(unconfirmedMessage(agent, agentLabel)), agentLabel)
   }
   return { kind: 'created', sessionId: result.value.sessionId }
 }

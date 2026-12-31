@@ -23,7 +23,7 @@ export function AntigravityAgyUnreadCard({
     <AccountCard
       title={copy.title}
       detail={error ?? <span className="min-w-0">{copy.detail}</span>}
-      actions={
+      action={
         <Button size="xs" variant="ghost-muted" disabled={busy} onClick={onShow}>
           <Eye />
           {t('accounts.antigravity.showAccount', 'Show account')}

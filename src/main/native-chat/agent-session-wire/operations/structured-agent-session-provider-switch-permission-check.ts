@@ -26,7 +26,7 @@ class SupersededProviderSwitch extends Error {}
 export function providerSwitchPermissionCheck(
   deps: Pick<
     StructuredAgentSessionHostDeps,
-    'store' | 'configuredPermissionMode' | 'openCodeProfileStatus'
+    'store' | 'agents' | 'configuredPermissionMode' | 'openCodeProfileStatus'
   >,
   sessionId: string,
   record: AgentSessionRecord,
@@ -44,12 +44,8 @@ export function providerSwitchPermissionCheck(
             deps.openCodeProfileStatus?.({ ...latest, accountHome: target.accountHome }) !==
               'present'))) ||
       latest.lease.runtimeFence !== record.lease.runtimeFence ||
-      queuedPickPermissionMode(
-        target.provider,
-        target.pickedPermissionMode,
-        latest,
-        deps.configuredPermissionMode
-      ) !== target.permissionMode
+      queuedPickPermissionMode(target.provider, target.pickedPermissionMode, latest, deps) !==
+        target.permissionMode
     ) {
       throw new SupersededProviderSwitch()
     }

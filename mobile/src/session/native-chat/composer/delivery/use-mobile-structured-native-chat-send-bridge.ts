@@ -14,15 +14,17 @@ import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-se
 import { returnMobileNativeChatDraftAttachments } from '../drafts/mobile-native-chat-draft-inputs'
 import {
   readMobileNativeChatPickedSkills,
-  restoreMobileNativeChatPickedSkills
+  readMobileNativeChatSkillOrigin,
+  type MobileNativeChatReturnedSend
 } from '../drafts/mobile-native-chat-draft-store'
 import {
   beginMobileNativeChatInFlightSend,
+  noteMobileNativeChatInFlightDrawn,
   readMobileNativeChatInFlightSend,
   settleMobileNativeChatInFlightSend
 } from './mobile-native-chat-in-flight-sends'
 import type { MobileStructuredSends } from './use-mobile-structured-sends'
-import { structuredSessionOperationId } from '../../agent-session/structured-session-operation-id'
+import { standingQueuedSendId } from './mobile-native-chat-queued-send-id'
 import { isSlashCommandDraft } from '../../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
 import { unconfirmedSendRestoredMessage } from './use-mobile-native-chat-unconfirmed-sends'
 
@@ -42,7 +44,7 @@ export function useMobileStructuredNativeChatSendBridge(args: {
   restoreRejectedDraft: (
     origin: MobileNativeChatSendOrigin,
     text: string,
-    options?: { preserveConversationCommands?: boolean }
+    returned: MobileNativeChatReturnedSend
   ) => void
   holdUnconfirmed: MobileStructuredSends['holdUnconfirmed']
   onSendError: (message: string) => void
@@ -94,14 +96,22 @@ export function useMobileStructuredNativeChatSendBridge(args: {
               : intent?.message
                 ? []
                 : readMobileNativeChatPickedSkills(origin.draftKey)
+            const skillOrigin = queued
+              ? queued.skillOrigin
+              : intent?.message
+                ? null
+                : readMobileNativeChatSkillOrigin(origin.draftKey, origin.draftQuestion ?? null)
+            // An empty list would clear what is picked in the box.
+            const returnedSkills = intent?.message ? undefined : skills
             if (!queued) {
               clearDraftForSend(origin, text)
             }
             // Saved, journal id included, in the same write as the clear, so a kill mid-send can be checked against the journal.
-            const clientMessageId = structuredSessionOperationId()
+            const clientMessageId = standingQueuedSendId(queued?.clientMessageId)
             const inFlightId = beginMobileNativeChatInFlightSend(origin, 'structured', text, {
               clientMessageId,
               command: intent?.goal === true || isSlashCommandDraft(text),
+              skillOrigin,
               intent
             })
             const returnedText = () =>
@@ -114,18 +124,21 @@ export function useMobileStructuredNativeChatSendBridge(args: {
             const created: { clientMessageId?: string } = {}
             const outcome = await sendStructured(text, images, deadline, attachments, skills, {
               ...intent,
+              skillOrigin,
               clientMessageId,
               onCreated: (id) => {
                 created.clientMessageId = id
+                noteMobileNativeChatInFlightDrawn(inFlightId)
                 intent?.onCreated?.(id)
               }
             })
             const handBack = () => {
-              if (queued) {
-                return
+              if (!queued) {
+                restoreRejectedDraft(origin, returnedText(), {
+                  skillOrigin,
+                  skills: returnedSkills
+                })
               }
-              restoreRejectedDraft(origin, returnedText())
-              restoreMobileNativeChatPickedSkills(origin.draftDestination, skills)
             }
             if (outcome === 'unknown' && created.clientMessageId) {
               // A journal echo can settle the send while the confirmation read is out.
@@ -145,7 +158,11 @@ export function useMobileStructuredNativeChatSendBridge(args: {
               if (queued) {
                 intent?.onHandBack?.()
               } else {
-                restoreRejectedDraft(origin, returnedText(), { preserveConversationCommands: true })
+                restoreRejectedDraft(origin, returnedText(), {
+                  skillOrigin,
+                  skills: returnedSkills,
+                  preserveConversationCommands: true
+                })
               }
               settleMobileNativeChatInFlightSend(inFlightId)
               return outcome
@@ -153,7 +170,7 @@ export function useMobileStructuredNativeChatSendBridge(args: {
             if (outcome === 'rejected') {
               handBack()
             }
-            settleMobileNativeChatInFlightSend(inFlightId, outcome === 'rejected' ? 'kept' : 'sent')
+            settleMobileNativeChatInFlightSend(inFlightId)
             return outcome
           }
       ),

@@ -2,12 +2,17 @@ import * as z from 'zod'
 import type { SchedulerSettings } from '../job-scheduler/job-scheduler-types'
 import type { GlobalSettings } from './global-settings-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { resolveAutomaticUpdateMode } from '../updater/automatic-update-mode'
 import { HOST_OWNED_INTEGRATIONS, type HostOwnedIntegration } from './host-owned-integrations'
 import {
   ProviderAccountOrderSchema,
   ProviderAccountOrderUpdateSchema
 } from './provider-account-order-schema'
 import { PausedAccountsSchema } from './paused-accounts'
+import {
+  AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS,
+  type AutomaticAccountSwitchProvider
+} from '../agent-accounts/automatic-switch-providers'
 import { HOST_SETTINGS_WRITABLE_WHEN_REPORTED } from './host-setting-write-compatibility'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import { PromptSuggestionPredictorSchema } from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
@@ -22,8 +27,8 @@ import {
   DEFAULT_TERMINAL_THEME_LIGHT,
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
-import { customAcpAgentsSchema } from '../acp/custom-acp-agents'
-import { customCliAgentsSchema } from '../agent-launch/custom-cli-agents'
+import { customAcpAgentsSchema, normalizeCustomAcpAgents } from '../acp/custom-acp-agents'
+import { customCliAgentsSchema, normalizeCustomCliAgents } from '../agent-launch/custom-cli-agents'
 
 /** Where a setting is saved: on the host the Settings picker names, or on the computer showing Settings. */
 export type SettingScope = 'host' | 'this-computer'
@@ -42,6 +47,8 @@ const hostSetting = <S extends z.ZodType>(
 ): HostSetting<S> => ({ schema: lazyZodSchema(schema), fallback })
 const hostSwitch = (fallback: boolean): HostSetting<z.ZodBoolean> =>
   hostSetting(() => z.boolean(), fallback)
+const strictAgents = <T>(fn: (v: unknown, keep?: boolean) => T[]) =>
+  hostSetting(() => z.array(z.unknown()).transform((v) => fn(v, false)), [])
 
 /** Settings a host reads for its own work, so Settings edits them on the host its picker names.
  *  Hosts report them in this order. */
@@ -56,11 +63,23 @@ const HOST_OWNED_SETTINGS = {
   codexTerminalServerIsolation: hostSwitch(true),
   providerAccountOrder: hostSetting(() => ProviderAccountOrderSchema, {}),
   automaticAccountSwitching: hostSwitch(false),
+  automaticAccountSwitchingByProvider: hostSetting(() => {
+    const b = z.boolean().optional()
+    return z.object({
+      claude: b,
+      codex: b,
+      antigravity: b,
+      opencode: b,
+      devin: b,
+      muse: b
+    } satisfies Record<AutomaticAccountSwitchProvider, z.ZodType>)
+  }, {}),
   pausedAccounts: hostSetting(() => PausedAccountsSchema, {}),
   deleteChatHistoryWithWorkspace: hostSwitch(false),
   deleteOrcaChatsWithWorkspace: hostSwitch(false),
   deleteAgentTranscriptsWithWorkspace: hostSwitch(false),
   nativeChatAutoName: hostSwitch(true),
+  // On for new profiles only; a profile saved without a choice stays off (keepResumeOnRestartOffForExistingProfiles).
   nativeChatResumeWorkOnRestart: hostSwitch(false),
   antigravityChatNaming: hostSwitch(false),
   nativeChatAutoContinueAfterUsageLimit: hostSwitch(true),
@@ -109,6 +128,7 @@ const HOST_OWNED_SETTINGS = {
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
   antigravityGoogleSignIn: hostSetting(() => z.enum(['auto', 'agy', 'orca']), 'auto'),
   antigravityServerAutoUpdateEnabled: hostSwitch(true),
+  // On for new profiles only; a profile saved without a choice stays off (normalizeLoadedGlobalSettings).
   artifactSharingEnabled: hostSwitch(false),
   agentSkillSharingEnabled: hostSwitch(false),
   nestedWorkerMaxDepth: hostSetting(() => z.number().int().min(1), NESTED_WORKER_MAX_DEPTH_DEFAULT),
@@ -121,11 +141,12 @@ const HOST_OWNED_SETTINGS = {
     () => z.number().int().min(1),
     CLOUD_WORKERS_PER_CHAT_DEFAULT
   ),
+  serverAutomaticUpdates: hostSwitch(true),
   // The host that owns the clone does the repacking.
   experimentalShallowCloneRepack: hostSwitch(false),
   giteaApiBaseUrl: hostSetting(() => z.string().nullable(), null),
-  customAcpAgents: hostSetting(() => customAcpAgentsSchema, []),
-  customCliAgents: hostSetting(() => customCliAgentsSchema, [])
+  customAcpAgents: strictAgents(normalizeCustomAcpAgents),
+  customCliAgents: strictAgents(normalizeCustomCliAgents)
 } satisfies {
   [K in keyof GlobalSettings]?: HostSetting<z.ZodType<Exclude<GlobalSettings[K], undefined>>>
 }
@@ -135,7 +156,7 @@ type HostOwnedSettingShape = {
   [K in HostOwnedSettingKey]: (typeof HOST_OWNED_SETTINGS)[K]['schema']
 }
 
-const HostOwnedSettingsSchema = z.object(
+export const HostOwnedSettingsSchema = z.object(
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: same keys, each mapped to its own schema; Object.fromEntries loses the pairing.
   Object.fromEntries(
     Object.entries(HOST_OWNED_SETTINGS).map(([key, { schema }]) => [key, schema])
@@ -212,9 +233,14 @@ export const HOST_OWNED_SETTING_UPDATE_SHAPE = {
   automaticAccountSwitching: lazyZodSchema(() =>
     z.union([z.boolean(), z.null().transform(() => false)]).optional()
   ),
+  automaticAccountSwitchingByProvider: lazyZodSchema(() =>
+    z.partialRecord(z.enum(AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS), z.boolean()).optional()
+  ),
   experimentalAccountSwitching: lazyZodSchema(() => z.literal(false).optional()),
   providerAccountOrder: lazyZodSchema(() => ProviderAccountOrderUpdateSchema.optional()),
-  pausedAccounts: lazyZodSchema(() => PausedAccountsSchema.strict().optional())
+  pausedAccounts: lazyZodSchema(() => PausedAccountsSchema.strict().optional()),
+  customAcpAgents: lazyZodSchema(() => customAcpAgentsSchema.optional()),
+  customCliAgents: lazyZodSchema(() => customCliAgentsSchema.optional())
 }
 
 /** A host's reported value, or undefined when an older host neither reports nor accepts the key. */
@@ -230,11 +256,26 @@ export function readHostOwnedSetting<K extends HostOwnedSettingKey>(
 /** The value the host acts on: its saved value, or the fallback when it has none. */
 export function resolveHostOwnedSetting<K extends HostOwnedSettingKey>(
   settings: Readonly<Record<string, unknown>>,
-  key: K
+  key: K,
+  keepExtras = true
 ): HostOwnedSettings[K] {
+  if (keepExtras && (key === 'customAcpAgents' || key === 'customCliAgents')) {
+    const fn = key === 'customAcpAgents' ? normalizeCustomAcpAgents : normalizeCustomCliAgents
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: key narrows to the custom-agent array key.
+    return fn(settings[key]) as HostOwnedSettings[K]
+  }
   const declared: { [P in HostOwnedSettingKey]: { fallback: HostOwnedSettings[P] } } =
     HOST_OWNED_SETTINGS
   return readHostOwnedSetting(settings, key) ?? declared[key].fallback
+}
+
+/** Whether a server with no window installs updates by itself: the switch once someone set it, else
+ *  the update mode of the profile it shares with a desktop. */
+export function serverUpdatesItself(settings: Readonly<Record<string, unknown>>): boolean {
+  return (
+    readHostOwnedSetting(settings, 'serverAutomaticUpdates') ??
+    resolveAutomaticUpdateMode(settings) === 'auto'
+  )
 }
 
 /** Every key the host has, so a client can show its value; `withheld` names the ones it has no service for. */
@@ -248,8 +289,9 @@ export function projectHostOwnedSettings(
   return {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every key but the withheld ones is resolved to its schema type.
     ...(Object.fromEntries(
-      reported.map((key) => [key, resolveHostOwnedSetting(settings, key)])
+      reported.map((key) => [key, resolveHostOwnedSetting(settings, key, false)])
     ) as Omit<HostOwnedSettings, WithholdableHostOwnedSettingKey>),
+    serverAutomaticUpdates: serverUpdatesItself(settings),
     experimentalAccountSwitching: automaticAccountSwitching,
     hostSettingWrites: [
       ...reported,

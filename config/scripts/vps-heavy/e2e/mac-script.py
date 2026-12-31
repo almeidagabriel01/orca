@@ -124,6 +124,19 @@ exec sleep 60
         for c in ("GEMINI_API_KEY=fake ANTHROPIC_API_KEY=fake sh check.sh", "DB_PASSWORD=postgres sh check.sh", "TOKEN=$OUTRO sh check.sh", "sh check.sh src/password-reset-token.test.ts",
                   "CACHE_KEY=node-modules sh check.sh", "TOKEN_FILE=agent/arquivo-de-token-numero-1234 sh check.sh", "API_KEY=fake-key-de-teste-0001 sh check.sh"):
             assert why("bash", "-c", c) is None, (c, why("bash", "-c", c))
+        for v, real in (
+            ("WorkosCursorSessionToken=user_1%3A%3Acursor-secret", False),
+            ("WorkosCursorSessionToken=user%3A%3Acursor-secret", False),
+            ("apiKey: 'sample-key-idle-1'", False),
+            ("TOKEN: 'npm_token_1'", False),
+            ("WorkosCursorSessionToken=user_1%3A%3Ak9X2mP4qR7vL", True),
+            ("WorkosCursorSessionToken=user_01J8XYZ1234567890%3A%3Acursor-secret", True),
+            ("DB_PASSWORD=my-secret-2024", True),
+            ("TOKEN=secret-12-34-56-78", True),
+            ("TOKEN=secret123", True),
+            ("API_KEY=Zk3Zk3%2FZk3Zk3Zk3", True),
+        ):
+            assert s["key_in"](v) == real, (v, real)
     check("valor de mentira, variável e nome de arquivo não seguram", fakes)
     def never_sent():
         rc, out, err = run("bash", "-c", "sh check.sh um")

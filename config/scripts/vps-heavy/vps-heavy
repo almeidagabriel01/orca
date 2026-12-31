@@ -4433,13 +4433,18 @@ KEY_URL = re.compile(r"://[^\s/:@'\"]*:([^\s/@'\"$]+)@([\w.-]+)")  # usuário:se
 KEY_NAME = r"(?:TOKEN|SECRET|(?<!by)PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
 KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--[\w-]{{0,40}}{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
 FAKE_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:fake|dummy|examples?|exemplo|teste?|local(?:host)?|change-?me|placeholder|x{3,})\d*(?![A-Za-z0-9])", re.I)  # palavra inteira: `Test1234prod` pode ser de verdade
+URL_SEP = re.compile(r"%(?:2[dDeEfF]|3[aA]|5[fF])")  # separador escapado em cookie/URL (`%3A`, `%2F`, `%2D`, `%5F`, `%2E`): não é dígito da chave
+LABEL_WORDS = set("fake dummy example examples exemplo sample mock stub fixture placeholder synthetic secret token key".split())
 ONE_CHAR = re.compile(r"([A-Za-z0-9])\1{19,}")
 def drop_fake(m):  # `AIza` e 25 zeros: metade ou mais do valor é um caractere só, em seguida. Nenhuma chave é assim
     return "x" if re.fullmatch(r"[\w-]+", m[0]) and (run := ONE_CHAR.search(m[0])) and 2 * len(run[0]) >= len(m[0]) else m[0]
+def fake_label(v):  # rótulo de teste em palavras minúsculas com no máximo um índice curto (`user_1::cursor-secret`, `sample-key-idle-1`)
+    parts = [p for p in re.split(r"[-_:./]+", v) if p]
+    return len(parts) >= 2 and sum(p.isdigit() for p in parts) <= 1 and all(re.fullmatch(r"[a-z]{2,}|\d{1,2}", p) for p in parts) and bool(set(parts) & LABEL_WORDS)
 def key_spots(text):  # cada chave de verdade escrita aqui
     yield from KEY_SHAPE.finditer(text)
     yield from (m for m in KEY_URL.finditer(text) if not LOOPBACK.search(m[2]) and not FAKE_VALUE.search(m[1]))
-    yield from (m for m in KEY_NAMED.finditer(text) for v in [m[1]] if re.search(r"\d", v) and re.search(r"[A-Za-z]", v) and not FAKE_VALUE.search(v) and not re.search(r"^[-./~]|\.\w{1,5}$", v) and ("/" not in v or any(re.fullmatch(r"[A-Za-z0-9+=]{10,}", x) and len(re.findall(r"\d", x)) > 1 and re.search(r"[A-Za-z]", x) for x in v.split("/"))))
+    yield from (m for m in KEY_NAMED.finditer(text) for v in [m[1]] for u in [URL_SEP.sub(lambda x: chr(int(x[0][1:], 16)), v)] if re.search(r"\d", u) and re.search(r"[A-Za-z]", u) and not FAKE_VALUE.search(u) and not fake_label(u) and not re.search(r"^[-./~]|\.\w{1,5}$", v) and ("/" not in v or any(re.fullmatch(r"[A-Za-z0-9+=]{10,}", x) and len(re.findall(r"\d", x)) > 1 and re.search(r"[A-Za-z]", x) for x in v.split("/"))))
 def key_in(text): return any(True for _ in key_spots(KEY_SHAPE.sub(drop_fake, text)))  # quem chama diz só onde, nunca o valor
 def keys_in(text):  # a linha inteira de cada chave, para que qualquer mudança nela conte como chave nova
     text = KEY_SHAPE.sub(drop_fake, text); out = set()

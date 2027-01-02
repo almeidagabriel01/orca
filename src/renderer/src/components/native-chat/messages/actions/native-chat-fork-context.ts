@@ -12,7 +12,7 @@ export const NativeChatForkedFromContext = createContext<
 
 /** Hears the newest response the drawn transcript offers Fork on, for `/btw`; absent without `/btw`. */
 export const NativeChatSideChatForkPointContext = createContext<
-  ((point: NativeChatSideChatForkPoint) => void) | undefined
+  ((point: NativeChatSideChatForkPoint | null) => void) | undefined
 >(undefined)
 
 /** The chat is a side chat: its inherited history starts folded behind the "Forked from" rule. */

@@ -187,6 +187,8 @@ export const ANTIGRAVITY_PREDICTION_PERMISSION_DENIED_FRAME_KIND =
 
 export type AgentSessionFailureFact = AgentSessionWslOfflineField & {
   kind: AgentSessionFailureKind
+  /** On `notSignedIn`: the agent that was not signed in. */
+  agent?: string
   account?: AgentSessionAccountKind
   /** Provider diagnostic, rejected model/plugin identity, or the host error on `launchPreparationFailed`; never Orca's sentence. */
   detail?: ProviderDiagnostic
@@ -253,6 +255,15 @@ export function providerDiagnostic(
   return bounded ? { text: bounded, audience } : undefined
 }
 
+const MAX_FAILURE_AGENT_CHARS = 128
+
+function readFailureAgent(value: unknown): string | undefined {
+  const agent = typeof value === 'string' ? value.trim() : ''
+  return agent && agent.length <= MAX_FAILURE_AGENT_CHARS && !/\p{Cc}/u.test(agent)
+    ? agent
+    : undefined
+}
+
 export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
   kind: TKind,
   extra: Omit<AgentSessionFailureFact, 'kind' | 'usageLimit'> & { usageLimit?: unknown } = {}
@@ -262,8 +273,10 @@ export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
     ? providerDiagnostic(extra.detail.text, extra.detail.audience)
     : undefined
   const usageLimit = readAgentSessionUsageLimit(extra.usageLimit)
+  const agent = kind === 'notSignedIn' ? readFailureAgent(extra.agent) : undefined
   return {
     kind,
+    ...(agent ? { agent } : {}),
     ...(extra.account ? { account: extra.account } : {}),
     ...(detail ? { detail } : {}),
     ...(extra.refusal ? { refusal: extra.refusal } : {}),
@@ -346,7 +359,9 @@ export function readAgentSessionFailureFact(value: unknown): AgentSessionFailure
   const argumentProblem = readAgentSessionArgumentProblem(value.argumentProblem)
   const requestTimeout = readAgentSessionRequestTimeout(value.requestTimeout)
   const agentSwitch = readAgentSwitchFailure(value.agentSwitch)
+  const agent = readFailureAgent(value.agent)
   return agentSessionFailureFact(value.kind, {
+    ...(agent ? { agent } : {}),
     ...(value.account === 'managed' || value.account === 'system'
       ? { account: value.account }
       : {}),

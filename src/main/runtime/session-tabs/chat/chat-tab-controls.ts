@@ -48,7 +48,8 @@ export function createChatTabControls(
     refreshPtyRecords: () => tabs.refreshMobileSessionPtyRecords(),
     continueAfterRestoration: (restoration) =>
       recovery().continueAfterStartupRestoration(restoration),
-    restoreTabs: () => restoredChatTabs.restore()
+    restoreTabs: () => restoredChatTabs.restore(),
+    hasCutBotMove: () => host.store?.parts.bots.hasCutMove() ?? false
   })
   const workspaceChatRecords = createWorkspaceChatRecords(deps, structuredSessionStartup)
   const surfaces = chatTabSurfaces(deps, destinations)
@@ -81,6 +82,7 @@ export function createChatTabControls(
     locations: chatHost.structuredSessionLocations,
     getPublication: () => tabs.sessionTabsPublication,
     getStore: () => host.store,
+    savedAtStart: new Set(host.inputs.legacyStructuredSessionTabIds),
     hydrateSavedTabs: () => hydrateSavedTabs(deps),
     takesTabs: (workspaceId) => workspaceTakesTabs(deps, workspaceId),
     applyLayoutCommand: (command) => deps.layout().applyLayoutCommand(command),

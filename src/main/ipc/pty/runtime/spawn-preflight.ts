@@ -7,6 +7,7 @@ import {
 import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
+import { withManagedDataAccount } from '../../../managed-data-accounts/launch-environment'
 import { customCliNamesClaudeFolder } from '../../../claude-accounts/runtime-auth/pane-launch-account'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
@@ -185,6 +186,7 @@ export async function prepareRuntimePtySpawn(
   }
   const hostEnv = await resolvePtySpawnHostEnv({
     savedRestore: args.resumeOrigin === 'saved' && !codexAccountRestart,
+    isRemote: Boolean(args.connectionId),
     savedCodexAccountId: codexAccountRestart ? undefined : ctx.savedCodexAccountId,
     launchAgent: args.launchAgent,
     command: args.command,
@@ -225,6 +227,8 @@ export async function prepareRuntimePtySpawn(
         droppedCodexResumeAgentCommand(hostEnv.codexResumeLaunch) ?? args.launchConfig.agentCommand
     }
   }
+  args.launchConfig = withManagedDataAccount(args.launchConfig, hostEnv.dataAccountId)
+  ctx.dataAccountAttachOnly = hostEnv.dataAccountAttachOnly
   ctx.launchCommand = hostEnv.launchCommand
   ctx.codexResumeArgvDropped = hostEnv.codexResumeLaunch.droppedResumeArgv
   ctx.codexResumeUnavailable = hostEnv.codexResumeLaunch.notifyResumeUnavailable

@@ -281,6 +281,7 @@ export function modelChoicesOf(
     catalog: keptSetupCatalog(agent, host.catalog),
     defaultSurface: 'chat' as const,
     coherentCatalog: true,
+    ownProviders: true as const,
     terminal: {}
   }
   // The made picks over the chat defaults, as a new chat of the bot seeds them.

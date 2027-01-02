@@ -15,7 +15,11 @@ import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/ru
 import { isConnectedRuntimeHostState } from '#shared/remote-runtime/host-status/runtime-host-connection-state'
 import { getLocalExecutionHostLabel } from '#shared/execution-host/execution-host'
 import { errorMessage } from '#shared/errors/error-message'
-import { HOST_SETTINGS_TIMEOUT_MS, readHostSettings } from './host-settings-read'
+import {
+  HOST_SETTINGS_TIMEOUT_MS,
+  readHostSettings,
+  retryFailedHostSettingsRead
+} from './host-settings-read'
 import {
   hostAcceptsSettingWrite,
   readHostOwnedSetting,
@@ -155,6 +159,14 @@ export function useServerSettingValue<T>(args: {
   ])
 
   const selected = remote?.ownerKey === ownerKey ? remote : null
+  const retryKey = hostConnected && selected?.confirmed.state === 'error' ? ownerKey : null
+  useEffect(
+    () =>
+      retryKey
+        ? retryFailedHostSettingsRead(retryKey, () => setAttempt((count) => count + 1))
+        : undefined,
+    [retryKey]
+  )
   return {
     setting:
       selected?.optimistic !== undefined
@@ -230,6 +242,8 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
   update: (value: HostOwnedSettings[K]) => Promise<boolean>
   /** Reads a server's value again; does nothing for this app's own settings. */
   retry: () => void
+  /** What the owner has saved now, for a write that builds on it; null when it could not be read. */
+  readSaved: () => Promise<HostOwnedSettings[K] | null>
 } {
   const { owner, settingKey, localSettings, updateLocalSettings, updateFailedMessage } = args
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
@@ -263,11 +277,25 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
           toast.error(updateFailedMessage, { description: errorMessage(error) })
           return false
         }
+      },
+      readSaved: async () => {
+        try {
+          return resolveHostOwnedSetting(await window.api.settings.get(), settingKey)
+        } catch (error) {
+          toast.error(updateFailedMessage, { description: errorMessage(error) })
+          return null
+        }
       }
     }
   }
   if (gone) {
-    return { setting: { state: 'error' }, readOnly: false, update: async () => false, retry }
+    return {
+      retry,
+      setting: { state: 'error' },
+      readOnly: false,
+      update: async () => false,
+      readSaved: async () => null
+    }
   }
   const reported = remote.setting
   return {
@@ -275,7 +303,19 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
     setting:
       reported.state === 'ready' ? { state: 'ready', value: reported.value.value } : reported,
     readOnly: reported.state === 'ready' && !reported.value.writable,
-    update: (value) => remote.update({ [settingKey]: value }, { value, writable: true })
+    update: (value) => remote.update({ [settingKey]: value }, { value, writable: true }),
+    readSaved: async () => {
+      try {
+        const { settings } = await readHostSettings(environmentId, true).result
+        return readHostOwnedSetting(settings, settingKey) ?? null
+      } catch (error) {
+        toast.error(updateFailedMessage, {
+          id: `host-setting:${environmentId}`,
+          description: errorMessage(error)
+        })
+        return null
+      }
+    }
   }
 }
 

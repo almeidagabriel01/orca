@@ -93,6 +93,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
     StructuredHostDeps['resolveSwitchAccountHome']
   >
   startCloudRun: NonNullable<StructuredHostDeps['startCloudRun']>
+  awaitHostAccount: NonNullable<StructuredHostDeps['awaitHostAccount']>
   prepareSelectedCodexHomeForChat: NonNullable<
     StructuredHostDeps['prepareSelectedCodexHomeForChat']
   >
@@ -225,6 +226,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           record,
           context.requireStore().getSettings().antigravityChatAuth
         ),
+      awaitHostAccount: () => context.awaitHostAccount(),
       prepareSelectedCodexHomeForChat: () => context.prepareSelectedCodexHomeForChat(),
       codexSystemDefaultHomeSelected: () => context.codexSystemDefaultHomeSelected(),
       onRequestFailure: (failure) => context.onStructuredRequestFailureForErrorMail(failure),

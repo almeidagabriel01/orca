@@ -73,6 +73,7 @@ export function structuredAgentSessionDeliveryNotices(args: {
   pending: readonly StructuredAgentSessionPendingSend[]
   submissions: readonly AgentJournalSubmission[]
   agentName: string
+  executionHostId?: string
   startFailures: readonly AgentSessionFailureFact[]
   commandItemIds?: ReadonlySet<string>
   /** Agents of messages sent in a chat that switched, by row id; others are the chat's own. */
@@ -123,7 +124,9 @@ export function structuredAgentSessionDeliveryNotices(args: {
       const fact = readWholeAgentSessionFailureFact(submission.rejection)
       const target = submission.targetSelection?.agent
       const rejectionAgent =
-        fact?.kind === 'attachmentInvalid' && target ? structuredAgentLabel(target) : agentName
+        fact?.kind === 'attachmentInvalid' && target
+          ? structuredAgentLabel(target, args.executionHostId)
+          : agentName
       const statedByRow = agentSessionFailureStatedByRow(fact, args.startFailures)
       const detail =
         fact &&

@@ -6,6 +6,7 @@ import { exposeQuestionTimestamps } from '../utc-timestamp'
 import { reportedCleanly } from '../dispatch-context/answered-worker-continuation'
 import { generateId } from '../generated-id'
 import { handHelperMailToRun } from '../messages/helper-mailbox-hand-back'
+import { noteQuestionEdge } from '../messages/question-edges'
 import { resetRunMailboxAudienceCache } from '../messages/run-mailbox-audience-cache'
 import { everyColumnOf } from '../row-column-lists'
 
@@ -74,13 +75,17 @@ export class QuestionStore extends OrchestrationStore {
     }
   }
 
+  private runSql(sql: string, ...params: (string | number | null)[]): void {
+    this.db.prepare(sql).run(...params)
+  }
+
   /** Makes the Runs' open asks these takers hold unread again, for whoever reads the Runs now. */
   reopenRunQuestions(runIds: readonly string[], takers: readonly string[]): void {
     this.inOneWrite(() => {
       for (const runId of runIds) {
         const mailbox = `run:${runId}`
         for (const sql of REOPEN_RUN_QUESTIONS) {
-          this.db.prepare(sql).run(runId, mailbox, JSON.stringify(takers))
+          this.runSql(sql, runId, mailbox, JSON.stringify(takers))
         }
         resetRunMailboxAudienceCache(this.orchestration, mailbox)
       }
@@ -144,6 +149,10 @@ export class QuestionStore extends OrchestrationStore {
         return { question: exposeQuestionTimestamps(question), message: storedMessage }
       })
     )
+  }
+
+  markQuestionTold(messageId: string, told: 'unanswered' | 'dropped'): void {
+    this.runSql('UPDATE question_threads SET told = ? WHERE message_id = ?', told, messageId)
   }
 
   getQuestion(messageId: string): QuestionRow | undefined {
@@ -280,7 +289,7 @@ export class QuestionStore extends OrchestrationStore {
           runId: asker ? asker.runId : params.runId
         })
         // A later answer is only mail: the question keeps its first.
-        this.db
+        const updated = this.db
           .prepare(
             `UPDATE question_threads
          SET status = 'answered', answer_message_id = ?, answer_body = ?,
@@ -288,6 +297,9 @@ export class QuestionStore extends OrchestrationStore {
          WHERE message_id = ? AND status IN ('pending', 'closed')`
           )
           .run(message.id, params.body, generation, question.message_id)
+        if (Number(updated.changes) > 0) {
+          noteQuestionEdge({ kind: 'dispatch', id: question.dispatch_id })
+        }
         if (continuesWorker) {
           // As the report's own settlement does, so a restart still continues the worker with it.
           this.orchestration.workerReports.markUnreadMailForFollowUp(question.dispatch_id)

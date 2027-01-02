@@ -102,6 +102,8 @@ export type NativeChatComposerFieldProps = {
   agent?: string
   /** Present where the chat can run on an account of its own. */
   chatAccount?: NativeChatAccountControl | undefined
+  /** Execution host owning the chat's custom agent catalog. */
+  executionHostId?: string
   launchPrompt?: { placeholder: string; toolbar?: NativeChatLaunchToolbar }
   workspaceFooter?: React.ReactNode
   /** Send opens `/btw` and `/side` drafts as side chats here. */

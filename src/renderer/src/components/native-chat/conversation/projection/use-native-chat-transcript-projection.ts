@@ -56,16 +56,16 @@ export function useNativeChatTranscriptProjection(
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session.agent, session.sessionId]
   )
-  const hideGoals = journalItems !== undefined
+  const hidesComposerRows = journalItems !== undefined
   const messages = useMemo(
     () =>
       noteStreamedTextDerivation(
         projectConversation,
         projection.conversation,
-        [hideGoals],
-        projectConversation(projection.conversation, hideGoals)
+        [hidesComposerRows],
+        projectConversation(projection.conversation, hidesComposerRows)
       ),
-    [hideGoals, projectConversation, projection.conversation]
+    [hidesComposerRows, projectConversation, projection.conversation]
   )
   const sideChat = useContext(NativeChatSideChatContext)
   const history = useNativeChatInheritedHistory(messages, sideChat, session.hasMore === true)

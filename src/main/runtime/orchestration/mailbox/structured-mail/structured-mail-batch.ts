@@ -18,7 +18,7 @@ import { botItemMailImageBlocks } from './bot-item-mail-images'
 import {
   structuredMailBatchSource,
   structuredMailMessage,
-  withConversationNotes,
+  withConversationNote,
   type StructuredMailProvenanceCache,
   type StructuredMailSourceResult
 } from './structured-mail-source'
@@ -41,7 +41,6 @@ type StructuredMailBatchContext = {
   senderSnapshot: SenderSnapshotResolver
   sessionId?: string
   itemOwner?: BotItemOwner | null
-  statusRule?: string
   conversationPlace?: (from: AgentMessageSource) => ChatMailPlace | null
   provenanceCache?: StructuredMailProvenanceCache
   /** `size`: the members fit no one card; `place`: their answers land in different places. */
@@ -107,7 +106,8 @@ export function structuredMailBatchMessage(
       toCloudWorker,
       followUp,
       senderRecords: input.db,
-      reportItem: reportItem ?? undefined
+      reportItem: reportItem ?? undefined,
+      inChat: true
     })
     const offset = text.length + 2
     text = `${text}\n\n${formatted.text}`
@@ -120,11 +120,9 @@ export function structuredMailBatchMessage(
       ...(payload ? { payload: shift(payload) } : {})
     }
   })
-  // The fullest note that fits; item mail only folds with item mail, so the first member's sender stands for all.
-  const blocks = withConversationNotes(text, from, input, members[0]!.message.from_handle).find(
-    (noted) => !structuredAgentSessionBlocksTooLarge(noted)
-  )
-  if (!blocks) {
+  // Item mail only folds with item mail, so the first member stands for all.
+  const blocks = withConversationNote(text, from, input, members[0]!.message)
+  if (structuredAgentSessionBlocksTooLarge(blocks)) {
     input.onSplitSources?.(batchSource.memberSources(), 'size')
     return null
   }

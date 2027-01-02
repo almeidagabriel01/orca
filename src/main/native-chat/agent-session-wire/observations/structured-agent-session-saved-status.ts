@@ -51,6 +51,7 @@ export function savedStructuredAgentSessionStatus(
     sessionId: record.sessionId,
     workspaceId: record.location.workspaceId,
     agent: record.provider,
+    providerSwitchedAtFence: record.providerSwitchedAtFence ?? 0,
     status: turn || markerAt !== undefined ? 'idle' : null,
     latestPrompt: turn?.prompt ?? '',
     runtimePermission: null,
@@ -100,7 +101,8 @@ export class StructuredAgentSessionSavedStatus {
   private readonly pending = new Set<Promise<void>>()
 
   constructor(
-    private readonly deps: () => Pick<StructuredAgentSessionHostDeps, 'store' | 'logger'>
+    private readonly deps: () => Pick<StructuredAgentSessionHostDeps, 'store' | 'logger'>,
+    private readonly onSaved: (sessionId: string) => void
   ) {}
 
   observe = (summary: AgentSessionStatusSummary): void => {
@@ -151,16 +153,14 @@ export class StructuredAgentSessionSavedStatus {
     this.queued.set(sessionId, entry)
     const write = this.deps()
       .store.updateRecord(sessionId, { kind: 'last-turn', lastTurn })
-      .then(
-        () => {},
-        (error: unknown) => {
-          this.deps().logger.warn('saving chat status failed', {
-            scope: 'saved-status',
-            sessionId,
-            error
-          })
-        }
-      )
+      .then(() => this.onSaved(sessionId))
+      .catch((error: unknown) => {
+        this.deps().logger.warn('saving chat status failed', {
+          scope: 'saved-status',
+          sessionId,
+          error
+        })
+      })
     this.pending.add(write)
     void write.finally(() => {
       this.pending.delete(write)

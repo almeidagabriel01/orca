@@ -175,6 +175,7 @@ export type AgentSessionRecord = ForkRecordFields &
       installationId: string
       sessionId: string
       label: string
+      copy?: number
       through?: AgentJournalCursor
     }
     /** The chat this one was forked from; the marker after its inherited history derives from it. */

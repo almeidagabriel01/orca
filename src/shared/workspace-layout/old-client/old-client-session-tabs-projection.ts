@@ -235,8 +235,6 @@ function agentSessionRow(tab: LayoutContentTab, scope: Scope): RuntimeMobileSess
     agent,
     ...tabProps(tab),
     dock: tab.dock ?? null,
-    // An absent pin tells a client to keep its own, so an unpin must be spelled out.
-    isPinned: tab.isPinned === true,
     isActive: scope.activeTabId === tab.id
   }
 }

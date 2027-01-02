@@ -60,7 +60,7 @@ export function useBotChatHarnessSwitch(
       if (agent === activeAgent || agent === selectedAgent) {
         return false
       }
-      return (await confirmHomeSwitch(botName, agent))
+      return (await confirmHomeSwitch(botName, agent, undefined, hostId))
         ? botHostHas(hostId, AGENT_SESSION_CONFIRMED_HOME_SWITCH_CAPABILITY)
         : 'declined'
     }

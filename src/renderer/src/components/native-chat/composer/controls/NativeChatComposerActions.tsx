@@ -84,6 +84,8 @@ export type NativeChatComposerActionsProps = {
   agent?: string
   /** The account the chat runs on; absent for a composer with no chat of its own. */
   chatAccount?: NativeChatAccountControl
+  /** Execution host owning the chat's custom agent catalog. */
+  executionHostId?: string
   /** A launch prompt: dictation is its only control, or the page's own row; launching is the panel's. */
   launchPrompt?: boolean | NativeChatLaunchToolbar
 }
@@ -123,6 +125,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   focusComposer,
   agent,
   chatAccount,
+  executionHostId,
   launchPrompt = false
 }: NativeChatComposerActionsProps): React.JSX.Element {
   const t = useTranslate()
@@ -376,6 +379,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           pickerRequest={sessionOptionsPickerRequest}
           harnessSwitch={harnessSwitch}
           {...(agent ? { agent } : {})}
+          {...(executionHostId ? { executionHostId } : {})}
           focusComposer={focusComposer}
         />
       )

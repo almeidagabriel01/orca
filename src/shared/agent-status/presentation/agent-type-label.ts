@@ -34,7 +34,8 @@ function humanizeAgentSlug(slug: string): string {
 
 export function formatAgentTypeLabel(
   agentType: AgentType | null | undefined,
-  fallbackLabel = 'Agent'
+  fallbackLabel = 'Agent',
+  options?: { ignoreCustomRegistry?: boolean }
 ): string {
   if (!agentType || agentType === 'unknown') {
     return fallbackLabel
@@ -43,9 +44,11 @@ export function formatAgentTypeLabel(
   if (Object.hasOwn(WELL_KNOWN_LABELS, agentType)) {
     return WELL_KNOWN_LABELS[agentType]!
   }
-  const customLabel = resolveCustomAgentLabel(agentType)
-  if (customLabel) {
-    return customLabel
+  if (!options?.ignoreCustomRegistry) {
+    const customLabel = resolveCustomAgentLabel(agentType)
+    if (customLabel) {
+      return customLabel
+    }
   }
   return SLUG_AGENT_PATTERN.test(agentType) ? humanizeAgentSlug(agentType) : agentType
 }

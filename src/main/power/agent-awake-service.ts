@@ -173,6 +173,15 @@ export class AgentAwakeService {
     this.refresh('status-change')
   }
 
+  /** Paired hosts stay: their streams outlive the local backend and only report changes. */
+  clearWslHostStatuses(): void {
+    for (const environmentId of this.wslHostKeysByEnvironment.keys()) {
+      if (!environmentId.startsWith('paired:')) {
+        this.setWslHostStatuses(environmentId, [])
+      }
+    }
+  }
+
   /** Replace one WSL or paired host's working agents; an empty list clears that host. */
   setWslHostStatuses(environmentId: string, statuses: readonly WslHostAwakeStatus[]): void {
     for (const key of this.wslHostKeysByEnvironment.get(environmentId) ?? []) {

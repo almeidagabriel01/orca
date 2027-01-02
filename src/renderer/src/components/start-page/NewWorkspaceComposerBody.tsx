@@ -13,7 +13,7 @@ import {
 import { useComposerSubmitShortcut } from '../new-workspace/composer/use-composer-submit-shortcut'
 import { useCreateAfterEmojiShortcodes } from '../new-workspace/composer/use-create-after-emoji-shortcodes'
 import { toast } from 'sonner'
-import { cloudMissesFiles } from '#shared/agent-launch/cloud/cloud-local-files'
+import { choicesAskingRunAgain, refuseCloudFiles } from './new-workspace-cloud-submit'
 import {
   formatWorkspaceCreateError,
   getWorkspaceCreateErrorToastMessage
@@ -31,7 +31,7 @@ import {
 } from '../new-workspace/composer/composer-lazy-dialogs'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import NewWorkspaceComposerCard from '@/components/new-workspace/composer/NewWorkspaceComposerCard'
-import { restoreAgentSettingsInvoker } from '@/components/agent/restore-agent-settings-invoker'
+import { restoreAgentSettingsInvoker } from '@/components/agent/settings-dialog/restore-agent-settings-invoker'
 import { useLatchedOpen } from '@/hooks/use-latched-open'
 import { useComposerHostedAddProject } from '../new-workspace/project-selection/use-composer-hosted-add-project'
 import { useComposerState } from '@/hooks/useComposerState'
@@ -135,7 +135,14 @@ function useComposerLaunch(
   const runsInCloud = cloudRun?.selected === true && !noProject.selected
   const [confirmingCloud, setConfirmingCloud] = useState(false)
   const agent = useComposerQuickAgent(cardProps, modalData, noProject, runsInCloud)
-  const { quickAgent, readAgentPick, pickerDraft, readPickerInputs, launchSelection } = agent
+  const {
+    quickAgent,
+    readAgentPick,
+    pickerDraft,
+    readPickerInputs,
+    rememberPick,
+    launchSelection
+  } = agent
   const hostUpdate = useStartPageHostUpdate({
     enabled: renderPage !== undefined,
     hostId: noProject.selected
@@ -177,9 +184,9 @@ function useComposerLaunch(
   const { startsThread, terminalCommand, readCreateOptions, readResume } = page
   const addProject = useComposerHostedAddProject({
     nameInputRef,
-    selectAddedProjectRepo: useLatestHandler((repoId) => {
+    selectAddedProjectRepo: useLatestHandler((repoId, hostId) => {
       noProject.choose(false)
-      selectAddedProjectRepo(repoId)
+      selectAddedProjectRepo(repoId, hostId)
     }),
     selectAddedProjectGroup: useLatestHandler((groupId) => {
       noProject.choose(false)
@@ -212,30 +219,14 @@ function useComposerLaunch(
         resumed: resume.resumed && {
           ...resume.resumed,
           agentWasInUse: resume.resumed.agent?.agent === quickAgent,
-          // A start page keeps Run, but the script or policy may have changed since.
-          choices: resume.resumed.choices && {
-            ...resume.resumed.choices,
-            ...(resume.resumed.choices.setupDecision === 'run' ? { setupDecision: undefined } : {}),
-            ...(resume.resumed.choices.cloudSetupDecision === 'run'
-              ? { cloudSetupDecision: undefined }
-              : {})
-          }
+          choices: choicesAskingRunAgain(resume.resumed.choices)
         },
         reopened: true,
         startsWorkspace: true,
         ...(prompt.value ? { initialPrompt: prompt.value } : {})
       })
     }
-    if (
-      runsInCloud &&
-      cloudMissesFiles('claude-cloud', prompt.value, Boolean(createOptions?.promptImages?.length))
-    ) {
-      toast.error(
-        translate(
-          'cloudRunStart.noFiles',
-          'Cloud chats can’t open files or images from this computer yet. Remove them, then send again.'
-        )
-      )
+    if (runsInCloud && refuseCloudFiles(prompt.value, createOptions?.promptImages)) {
       return
     }
     // Nothing is created before the cloud start is checked.
@@ -252,6 +243,7 @@ function useComposerLaunch(
       setupOnly: quickAgent === null && !terminalCommand,
       ...(terminalCommand ? { terminalCommand } : {}),
       launchChoice: launchSelection.choice,
+      preferChat: launchSelection.wantsChat,
       ...createOptions,
       openForm,
       onLegacyPreparationFailure: (error) => {
@@ -281,6 +273,7 @@ function useComposerLaunch(
     quickAgent,
     terminalCommand,
     launchSelection.choice,
+    launchSelection.wantsChat,
     submitQuick,
     readPickerInputs,
     readCreateOptions,
@@ -289,10 +282,17 @@ function useComposerLaunch(
     runsInCloud,
     cloudRun
   ])
+  const start = startsThread ? page.start : createNow
   const submission = useCreateAfterEmojiShortcodes(
     cardProps,
     createDisabled,
-    startsThread ? page.start : createNow,
+    useCallback(async () => {
+      // A model picked for the cloud is not this computer's new default.
+      if (!createDisabled && !page.talksToContact && !runsInCloud) {
+        rememberPick(page.chatModel)
+      }
+      await start()
+    }, [createDisabled, page.chatModel, page.talksToContact, rememberPick, runsInCloud, start]),
     modalData.prefilledNameShortcodes,
     () => {
       const sent = taskBox?.submitted?.current

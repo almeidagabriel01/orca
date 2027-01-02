@@ -19,6 +19,7 @@ export function NativeChatSessionOptionPickerTrigger({
   agentIcon?: string | null
   /** The logo that stands in for the whole label in a compact toolbar. */
   compactAgentIcon?: string | null
+  executionHostId?: string
   modelLabel: string
   /** The chat's account; absent where the chat has none to show. */
   account?: Pick<NativeChatComposerAccount, 'label' | 'usage'>
@@ -96,7 +97,11 @@ export function NativeChatSessionOptionPickerTrigger({
                   aria-hidden
                   className="inline-flex shrink-0"
                 >
-                  <AgentVariantIcon agent={agentIcon} size={account ? 14 : 12} />
+                  <AgentVariantIcon
+                    agent={agentIcon}
+                    executionHostId={props.executionHostId}
+                    size={account ? 14 : 12}
+                  />
                 </span>
               ) : null}
               <span className={cn('truncate text-chat-foreground', account && 'font-medium')}>
@@ -137,10 +142,16 @@ export function NativeChatSessionOptionPickerTrigger({
                 {!props.compactAgentIcon ? (
                   <SlidersHorizontal className="size-3.5" />
                 ) : isTuiAgent(props.compactAgentIcon) ? (
-                  <AgentVariantIcon agent={props.compactAgentIcon} size={14} className="size-3.5" />
+                  <AgentVariantIcon
+                    agent={props.compactAgentIcon}
+                    executionHostId={props.executionHostId}
+                    size={14}
+                    className="size-3.5"
+                  />
                 ) : (
                   <AgentTypeIcon
                     agentType={props.compactAgentIcon}
+                    executionHostId={props.executionHostId}
                     size={14}
                     className="size-3.5"
                   />

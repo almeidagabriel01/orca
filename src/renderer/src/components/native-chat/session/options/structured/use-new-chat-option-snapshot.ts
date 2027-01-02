@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import {
   withProjectAgentLaunchDefaults,
   type ProjectAgentLaunchDefaults
@@ -37,7 +36,7 @@ import type { AgentSessionUnavailable } from '#shared/agent-session/failures/age
 type LaunchSeedSettings = Parameters<typeof structuredLaunchSeedOptions>[0]
 
 function createLaunchSeedSelector(
-  agent: TuiAgent | null,
+  agent: string | null,
   agentLaunchDefaults: ProjectAgentLaunchDefaults | undefined
 ) {
   let previous: LaunchSeedSettings
@@ -83,7 +82,7 @@ export function useNewChatOptionSnapshot({
 }: {
   /** Names the chat to be, so another one starts its own read. */
   scope: string | undefined
-  agent: TuiAgent | null
+  agent: string | null
   /** What the user chose over the saved defaults. */
   picks: Readonly<Record<string, string>> | undefined
   executionHostId: string | undefined

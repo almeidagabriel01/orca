@@ -13,25 +13,54 @@ import { deliverQuestionAnswer } from '../../../../orchestration/mailbox/questio
 import { isCloudWorkerDispatch } from '../../../../orchestration/workers/cloud/cloud-worker'
 import { armStrandedDispatchMailCheck } from './send-delivery-hold'
 import { remindQuestionHolder } from './question-reminder'
-import { currentRunCoordinatorAddressesSql } from '../../../../orchestration/db/runs/run-coordinator-orca-session'
-import { ORCHESTRATION_FEDERATION_CONTROL_MAIL_PROTOCOL_VERSION } from '../../../../../../shared/orchestration/orchestration-runtime-capabilities'
+import { noteQuestionEdge } from '../../../../orchestration/db/messages/question-edges'
+import {
+  currentRunCoordinatorAddressesSql,
+  currentRunCoordinatorOrcaSessionIdSql,
+  fromQuestionHolderSql
+} from '../../../../orchestration/db/runs/run-coordinator-orca-session'
+import { ORCHESTRATION_FEDERATION_CONTROL_MAIL_PROTOCOL_VERSION } from '#shared/orchestration/orchestration-runtime-capabilities'
 
 const COORDINATOR_ADDRESSES = currentRunCoordinatorAddressesSql('r')
 
-// A Run's ask is held only by its current coordinator's mail to the asker threaded to that question,
-// here or relayed to a paired computer. A reply ends the hold, as does the Run losing that
-// coordinator or its terminal closing (the asker is told then).
+// A child's question its parent worker took goes to the Run when that parent ends, which first revokes
+// its capability: mail from before then holds nothing. Whole seconds, since created_at has no more.
+const SENT_BEFORE_HAND_BACK = `asked.to_handle = 'run:' || q.run_id
+  AND EXISTS (SELECT 1 FROM dispatch_contexts asker
+    JOIN dispatch_contexts parent ON parent.id = asker.creator_dispatch_id
+    JOIN runs r ON r.id = q.run_id
+    WHERE asker.id = q.dispatch_id
+      AND julianday(sent.created_at) <= julianday(datetime(parent.capability_revoked_at))
+      AND q.taken_by IN ('terminal:' || parent.assignee_handle,
+        'session:' || parent.assignee_orca_session_id, 'shell')
+      AND q.taken_by IS NOT ('terminal:' || r.coordinator_handle)
+      AND q.taken_by IS NOT ('session:' || ${currentRunCoordinatorOrcaSessionIdSql('r')}))`
+
+// An ask is held only by mail to the asker threaded to that question, here or relayed to a paired
+// computer, from its Run's current coordinator or the worker it was asked of. That worker's hold
+// counts only while a question it asked after this one is open, whose answer or notice wakes it;
+// else both could rest forever with no one told. A reply ends the hold, as does the Run losing that
+// coordinator, that worker's Dispatch ending or the holder's terminal closing (the asker is told then).
 // A `question` back never holds: an asker waiting in `ask --wait` can't read it until told.
-const COORDINATOR_HOLDS = `SELECT 1 FROM question_threads q
+const QUESTION_HOLDS = `SELECT 1 FROM question_threads q
   JOIN messages asked ON asked.id = q.message_id
-  JOIN runs r ON r.id = q.run_id AND asked.to_handle = 'run:' || r.id
   WHERE q.message_id = ?1 AND (
+    asked.to_handle NOT LIKE 'dispatch:%' OR EXISTS (SELECT 1 FROM question_threads up
+      JOIN messages passed_up ON passed_up.id = up.message_id
+      WHERE up.dispatch_id = substr(asked.to_handle, ${'dispatch:'.length + 1})
+        AND up.status = 'pending' AND up.told IS NULL AND passed_up.sequence > asked.sequence)
+  ) AND (
     EXISTS (SELECT 1 FROM messages sent
       WHERE sent.thread_id = q.message_id AND sent.to_handle = 'dispatch:' || q.dispatch_id
-        AND sent.type <> 'question' AND sent.from_handle IN ${COORDINATOR_ADDRESSES})
-    OR EXISTS (SELECT 1 FROM federation_relay_items sent
-      WHERE sent.dispatch_id = q.dispatch_id AND sent.direction = 'to_worker'
-        AND sent.kind = 'control_message' AND json_valid(sent.payload)
+        AND sent.type <> 'question'
+        AND NOT (${SENT_BEFORE_HAND_BACK})
+        AND ${fromQuestionHolderSql('sent.from_handle')})
+    -- Relayed asks from a paired worker always target run:<id>, so only its Run's coordinator holds them.
+    OR EXISTS (SELECT 1 FROM runs r
+      JOIN federation_relay_items sent ON sent.dispatch_id = q.dispatch_id
+      WHERE r.id = q.run_id AND asked.to_handle = 'run:' || r.id
+        AND sent.direction = 'to_worker' AND sent.kind = 'control_message'
+        AND json_valid(sent.payload)
         AND json_extract(sent.payload, '$.threadId') = q.message_id
         AND json_extract(sent.payload, '$.type') <> 'question'
         AND json_extract(sent.payload, '$.from') IN ${COORDINATOR_ADDRESSES}))`
@@ -80,7 +109,7 @@ export function workerAskNotices(
     const cloud = isCloudWorkerDispatch(db, question.dispatch_id)
     // A wait note holds even a coordinator that can't be read right now; only a closed one ends it.
     if (dropped === null && !gone) {
-      if (db.db.prepare(COORDINATOR_HOLDS).get(messageId)) {
+      if (db.db.prepare(QUESTION_HOLDS).get(messageId)) {
         return 'held'
       }
       if (
@@ -93,6 +122,7 @@ export function workerAskNotices(
     db.db
       .prepare('UPDATE question_threads SET told = ? WHERE message_id = ?')
       .run(dropped === null ? 'unanswered' : 'dropped', messageId)
+    noteQuestionEdge({ kind: 'dispatch', id: question.dispatch_id })
     // It has no owner to tell, and any message would set its session working again.
     if (cloud) {
       return 'told'

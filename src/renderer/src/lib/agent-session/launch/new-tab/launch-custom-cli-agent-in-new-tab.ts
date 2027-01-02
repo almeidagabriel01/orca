@@ -13,6 +13,7 @@ import {
   buildCustomCliStartupPlan,
   type CustomCliAgentConfig
 } from '#shared/agent-launch/custom-cli-agents'
+import { customAcpAgentIcon } from '#shared/acp/custom-acp-agent-icon'
 import { parseCustomAcpArgsText } from '#shared/acp/custom-acp-agents'
 import { useAppStore } from '@/store/index'
 import { customCliAgentStayedRunning } from './custom-cli-agent-start'
@@ -79,7 +80,12 @@ function launchCustomCliAgentInNewTab(
       ...(args.trustWorktreeId ? { trustWorktreeId: args.trustWorktreeId } : {}),
       command: plan.launchCommand,
       env: plan.env,
-      launchConfig: plan.launchConfig
+      launchConfig: plan.launchConfig,
+      customCliAgent: {
+        agent: config.id,
+        displayName: config.name,
+        icon: customAcpAgentIcon(config)
+      }
     }
   })
   let promptDeliveryResult: Promise<{ delivered: boolean; failureNotified: boolean }> | undefined

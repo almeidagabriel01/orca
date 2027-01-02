@@ -1,3 +1,4 @@
+import { DataAccountError } from '#shared/agent-launch/environment/managed-data-account-resume'
 import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import {
   normalizeAgentProviderSession,
@@ -31,8 +32,8 @@ type AgentSessionResumeRefusal =
   | 'windows_only_cli'
 
 type AgentSessionResumeResult =
-  | { ok: true; handle: string; paneKey: string; ptyId: string }
-  | { ok: false; reason: Exclude<AgentSessionResumeRefusal, 'windows_only_cli'> }
+  | { ok: true; handle: string; paneKey: string; ptyId: string; startupPromptCarried?: true }
+  | { ok: false; reason: Exclude<AgentSessionResumeRefusal, 'windows_only_cli'>; message?: string }
   /** A WSL host found only a Windows copy of the agent CLI; message says how to fix it. */
   | { ok: false; reason: 'windows_only_cli'; message: string }
 
@@ -73,6 +74,7 @@ export class WorkspaceAgentSessionResume {
       launchAgent?: TuiAgent
       /** Explicit launch model/effort to apply on resume (e.g. worker follow-up). */
       launchPreferences?: AgentLaunchPreferences
+      workerDispatchId?: string
       signal?: AbortSignal
     }
   ): Promise<AgentSessionResumeResult> {
@@ -106,7 +108,8 @@ export class WorkspaceAgentSessionResume {
       failure = error
       return {
         ok: false,
-        reason: !dispatched && request.signal?.aborted ? 'aborted' : 'create_failed'
+        reason: !dispatched && request.signal?.aborted ? 'aborted' : 'create_failed',
+        ...(error instanceof DataAccountError ? { message: error.message } : {})
       }
     })
     if (!result.ok) {
@@ -125,6 +128,7 @@ export class WorkspaceAgentSessionResume {
       /** Launch as this agent, over the one the conversation's hook rows name (the 9router agents). */
       launchAgent?: TuiAgent
       launchPreferences?: AgentLaunchPreferences
+      workerDispatchId?: string
       signal?: AbortSignal
     },
     create: {
@@ -177,6 +181,7 @@ export class WorkspaceAgentSessionResume {
     try {
       resume = this.host.resolveResumeCommand(workspace, {
         ...session,
+        workerDispatchId: request.workerDispatchId,
         launchConfig:
           request.launchConfig === undefined
             ? record?.launchConfig
@@ -228,6 +233,7 @@ export class WorkspaceAgentSessionResume {
     return {
       ok: true,
       handle: tab.terminal,
+      startupPromptCarried: resume.startupPromptCarried,
       paneKey: makePaneKey(tab.parentTabId, tab.leafId),
       ptyId: tab.ptyId
     }

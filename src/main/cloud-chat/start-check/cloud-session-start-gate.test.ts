@@ -12,6 +12,7 @@ import {
   takeCloudStartSource
 } from '../bridge/cloud-chat-start-source'
 import { cloudAccountKey } from './cloud-account-key'
+import { withInputOffer } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
 import { cloudSessionStartRefusal, withCloudStartGate } from './cloud-session-start-gate'
 
 const host = vi.hoisted(() => ({ current: null as unknown }))
@@ -96,8 +97,9 @@ describe('the cloud start gate on a chat already in the cloud', () => {
         }
       }
     } as unknown as Parameters<typeof cloudSessionStartRefusal>[0]
-    const adapter = withCloudStartGate({ dispatch: dispatched }, (sessionId, message) =>
-      cloudSessionStartRefusal(runtime, sessionId, message)
+    const adapter = withCloudStartGate(
+      { dispatch: withInputOffer(dispatched) },
+      (sessionId, message) => cloudSessionStartRefusal(runtime, sessionId, message)
     )
     dispatched.mockClear()
     return adapter.dispatch({

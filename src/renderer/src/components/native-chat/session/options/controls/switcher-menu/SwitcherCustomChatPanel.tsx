@@ -1,4 +1,4 @@
-import { customChatEffort } from '@/components/agent/custom-chat-picker'
+import { customChatEffort } from '@/components/agent/picker-catalog/custom-chat-picker'
 import type { CustomChatTab } from '@/components/agent/agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
 import { customChatModelDetails } from './custom-chat-model-search'

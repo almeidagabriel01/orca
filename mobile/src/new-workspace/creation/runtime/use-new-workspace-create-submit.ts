@@ -16,15 +16,14 @@ import { triggerError, triggerSuccess } from '../../../platform/haptics/haptics'
 import type { WorktreeCreateParent } from '../worktree-create-retry'
 import { createBlankWorkspace } from '../blank-workspace-create'
 import type { MobileCloudRunForm } from '../../../cloud-run/use-mobile-cloud-run-form'
-import { toTaskItem } from '../../source-selection/composer-work-item-task'
+import { cloudTask } from './cloud-task'
 import { isMobileTuiAgentEnabled } from '../../../agents/mobile-tui-agents'
 import { createSetupNeedsTrustCheck, resolveCreateSetupApproval } from '../setup-hook-trust'
 import {
   composerSetupHooksCreateSource,
   createWorkspaceFromComposerSource,
   resolveComposerSelectionBase,
-  composerCreateRepoId,
-  taskPrompt
+  composerCreateRepoId
 } from '../source-workspace-create'
 import type { WorkspaceSend } from '../../sent/sent-workspaces'
 import { keepUnsentPrompt } from '../unsent-prompt'
@@ -38,7 +37,6 @@ import {
 } from './use-new-workspace-setup-trust'
 import { normalizeWorkspaceAgent } from '../workspace-agent-selection'
 import type { SetupDecision as WorkspaceCreateSetupDecision } from '../../../../../src/shared/worktree/create-types'
-import type { AgentLaunchPrompt } from '#shared/agent-launch/contracts/agent-launch-intent'
 import type { AgentLaunchSupport } from '../../../session/agent-launch/agent-launch-request'
 import { phoneNativeChatDefault } from '../../../session/agent-launch/phone-native-chat-default'
 import type { WorkspaceSshGate } from '../workspace-ssh-gate'
@@ -61,6 +59,8 @@ import {
   type ExecutionHostId
 } from '../../../../../src/shared/execution-host/execution-host'
 import { isRpcDeliveryUnknown } from '../../../transport/rpc/rpc-delivery-ambiguity'
+import { reserveLauncherStartId, type LauncherStartId } from '../../launcher/launcher-start-id'
+import { makeUnderStartId } from './make-under-start-id'
 import type { NewWorktreeDrawerView } from '../modal/use-new-worktree-drawer-navigation'
 import { suggestCreatureNameForPaths as getSuggestedCreatureName } from '../../../../../src/shared/worktree/naming/worktree-name-suggestion'
 
@@ -86,17 +86,6 @@ function chosenSetupDecision(
     return args.setupDecisionChoice
   }
   return args.runSetup ? 'run' : 'skip'
-}
-
-/** What a cloud chat starts on: the typed task, sent, or only the picked item's link, as a draft. */
-function cloudTask(
-  selection: Composer['createSelection'] | undefined,
-  repoId: string,
-  typed: string | undefined
-): AgentLaunchPrompt | undefined {
-  const link =
-    selection?.kind === 'work-item' ? toTaskItem(selection.item, repoId).source.url?.trim() : ''
-  return taskPrompt(typed, link)
 }
 
 /** Tells the card, and returns what it warns of. */
@@ -137,6 +126,7 @@ export function useNewWorkspaceCreateSubmit(args: {
   /** Model and effort picked with the agent. */
   sessionOptions?: Readonly<Record<string, string>>
   settleDraft: (promptSent: boolean, noteSent: boolean) => Promise<string | undefined>
+  draftKey: string
   existingWorktreePaths?: readonly string[]
   retiredWorktreeNames: RetiredNameRegistry
   setupCommand: string | null
@@ -411,38 +401,57 @@ export function useNewWorkspaceCreateSubmit(args: {
       }
       createRequested = true
       setRequested(true)
+      // Everything else the computer compares, so only the same task goes out under the same id.
+      const target = [
+        args.hostId,
+        getRepoExecutionHostId(setupRepo),
+        createRepoId,
+        createdWithAgentId,
+        args.sessionOptions,
+        trimmedName,
+        args.note.trim(),
+        setupDecision,
+        selection,
+        common.repoChoices,
+        common.parent
+      ]
+      const startId = prompt
+        ? await reserveLauncherStartId(args.draftKey, JSON.stringify(target), prompt, baseName)
+        : null
       await handOver.current()?.ask()
-      const result = selection
-        ? await createWorkspaceFromComposerSource({
-            ...common,
-            hostId: args.hostId,
-            selection,
-            targetRepo: setupRepo,
-            agent: {
-              choice: cloud ? 'blank' : (normalizeWorkspaceAgent(args.selectedAgent.id) ?? 'blank')
-            },
-            workspaceName: trimmedName || undefined,
-            note: args.note.trim() || undefined,
-            nameIsAutoManaged: args.composer.isNameAutoManaged,
-            jiraIssueKeyCasing: latestRuntimeSettings?.jiraIssueKeyCasing,
-            branchIntentSupported: args.getBranchIntentSupport(
-              selection.kind === 'branch' && selection.reuse ? 'open-existing-v2' : 'create-new'
-            )
-          })
-        : await createBlankWorkspace({
-            ...common,
-            repoId: selectedRepo.id,
-            baseName,
-            nameWasGenerated: !trimmedName,
-            createdWithAgentId,
-            comment: args.note.trim() || undefined
-          })
+      const make = (start: LauncherStartId | null) =>
+        selection
+          ? createWorkspaceFromComposerSource({
+              ...common,
+              startId: start?.id,
+              hostId: args.hostId,
+              selection,
+              targetRepo: setupRepo,
+              agent: {
+                choice: cloud
+                  ? 'blank'
+                  : (normalizeWorkspaceAgent(args.selectedAgent.id) ?? 'blank')
+              },
+              workspaceName: trimmedName || undefined,
+              note: args.note.trim() || undefined,
+              nameIsAutoManaged: args.composer.isNameAutoManaged,
+              jiraIssueKeyCasing: latestRuntimeSettings?.jiraIssueKeyCasing,
+              branchIntentSupported: args.getBranchIntentSupport(
+                selection.kind === 'branch' && selection.reuse ? 'open-existing-v2' : 'create-new'
+              )
+            })
+          : createBlankWorkspace({
+              ...common,
+              startId: start?.id,
+              repoId: selectedRepo.id,
+              baseName: start?.name ?? baseName,
+              nameWasGenerated: !trimmedName,
+              createdWithAgentId,
+              comment: args.note.trim() || undefined
+            })
+      const { result, uncertain } = await makeUnderStartId(client, args.draftKey, startId, make)
       if ('error' in result) {
-        // Refused on a resend after a lost reply: the first send may have created it.
-        await showCreateError(
-          result.replayed === true || result.outcomeUnknown === true,
-          result.error
-        )
+        await showCreateError(uncertain, result.error)
         return
       }
       outcome = 'created'

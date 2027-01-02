@@ -308,6 +308,7 @@ async function commitProviderSwitchRecord(
   if (!providerChanged) {
     return updated
   }
+  context.deps.conversationNaming?.publishName(updated.location.workspaceId, sessionId)
   let homeSyncFailed = failed
   if (onSw && !failed) {
     try {

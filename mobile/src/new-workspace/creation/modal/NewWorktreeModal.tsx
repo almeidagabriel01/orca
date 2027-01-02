@@ -137,6 +137,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     prompt: attachments.prompt,
     sessionOptions: models.sessionOptions,
     settleDraft,
+    draftKey: draft.task.key,
     send:
       send &&
       ((withPrompt, project) =>

@@ -23,7 +23,7 @@ import { BotNewChatMenuItems } from '../../bots/chats/BotNewChatMenuItems'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/groups/bot-group'
 import { BotGroupNewThreadMenuItems } from '../../bots/groups/BotGroupNewThreadMenuItems'
-import { advanceAgentSessionsTourPastNewTab } from '@/components/contextual-tours/agent-sessions-tour-new-tab'
+import { advanceAgentSessionsTourPastNewTab } from '@/components/tab-bar/create-menu/agent-sessions-tour-new-tab'
 import { floatingTerminalCreateActions } from '@/components/floating-terminal/workspace/use-floating-terminal-create-actions'
 import {
   FloatingWorkspaceHostChoice,

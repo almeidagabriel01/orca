@@ -49,6 +49,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
   sessions: ReadonlyMap<string, StatusFeedSession & { journal: AgentSessionJournal }>
   starting?: (sessionId: string) => boolean
   compacting?: (sessionId: string) => boolean
+  retrying?: StructuredAgentSessionStatusFeedDeps['retrying']
   readUsageLimitContinue?: StructuredAgentSessionStatusFeedDeps['readUsageLimitContinue']
   switchHoldsEnd?: StructuredAgentSessionStatusFeedDeps['switchHoldsEnd']
   now: () => number
@@ -189,6 +190,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
     sessions: args.sessions,
     starting: args.starting,
     compacting: args.compacting,
+    retrying: args.retrying,
     readUsageLimitContinue: args.readUsageLimitContinue,
     switchHoldsEnd: args.switchHoldsEnd,
     runningPermissionMode: (sessionId) => args.deps().adapter?.runningPermissionMode?.(sessionId),

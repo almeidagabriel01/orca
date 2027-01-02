@@ -13,7 +13,7 @@ import type {
   AgentPickerDraft,
   AgentPickerEntry
 } from '#shared/agent-launch/picker/agent-launch-picker'
-import { AgentLaunchInstallPrompt } from '../../../../../agent/AgentLaunchInstallPrompt'
+import { AgentLaunchInstallPrompt } from '../../../../../agent/launch-setup/AgentLaunchInstallPrompt'
 import type { AgentLaunchPickerDropdownProps } from '../../../../../agent/AgentLaunchPickerDropdown'
 import { useRetiredAgentPickerDrafts } from '../../../../../agent/AgentLaunchPickerMenu'
 import { AgentLaunchPickerPane } from '../../../../../agent/AgentLaunchPickerPane'
@@ -22,9 +22,9 @@ import type { AgentLaunchSetupPanelProps } from '../../../../../agent/AgentLaunc
 import {
   AgentPickerCatalogStatus,
   AgentPickerModelSkeleton
-} from '../../../../../agent/AgentPickerCatalogStatus'
+} from '../../../../../agent/picker-catalog/AgentPickerCatalogStatus'
 import { chatUnavailableLabel } from '../../../../../agent/launch-menu/agent-menu-row-presentation'
-import { AgentPickerRefreshModelsButton } from '../../../../../agent/AgentPickerRefreshModelsButton'
+import { AgentPickerRefreshModelsButton } from '../../../../../agent/picker-catalog/AgentPickerRefreshModelsButton'
 import { piModelProviderDetail } from '../../../../../agent/agent-launch-model-label'
 import { agentLaunchSetupModelRows } from '../../../../../agent/agent-launch-setup-option-rows'
 import {

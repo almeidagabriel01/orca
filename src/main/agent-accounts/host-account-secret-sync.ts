@@ -7,6 +7,7 @@ import {
 } from '../claude-accounts/profiles/claude-profile-paths'
 import { getClaudeProfileRouter } from '../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { readActiveClaudeKeychainCredentialsStrict } from '../claude-accounts/runtime-auth/keychain'
+import { waitForClaudeKeychainRead } from '../claude-accounts/runtime-auth/keychain-approval-reads'
 import { writeActiveClaudeKeychainCredentials } from '../claude-accounts/runtime-auth/keychain-mutations'
 import { getClaudeLoginRenewal } from '../claude-accounts/idle-renewal/claude-login-renewal'
 import { createAccountSecretSync } from './account-sync-secrets'
@@ -45,7 +46,10 @@ export function createHostAccountSecretSync(
     codexHome: (id) => codexAccounts().find((a) => a.id === id)?.managedHomePath ?? null,
     readClaudeKeychain:
       process.platform === 'darwin'
-        ? (configDir) => readActiveClaudeKeychainCredentialsStrict(configDir)
+        ? (configDir) =>
+            waitForClaudeKeychainRead((signal) =>
+              readActiveClaudeKeychainCredentialsStrict(configDir, signal)
+            )
         : null,
     writeClaudeKeychain:
       process.platform === 'darwin'

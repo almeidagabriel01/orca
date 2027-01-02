@@ -50,7 +50,6 @@ type CodexAccountRegistrationDependencies = {
   configMirror: CodexConfigMirror
   managedHomePaths: CodexManagedHomePath
   managedHomes: CodexManagedHomeLifecycle
-  login: (managedHomePath: string) => Promise<void>
   onAccountReauthenticated?: (account: {
     accountId: string
     codexHome: string
@@ -72,8 +71,8 @@ export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}
 
   async add(
-    target?: CodexAccountAddTarget,
-    login: (managedHomePath: string) => Promise<void> = this.dependencies.login
+    target: CodexAccountAddTarget | undefined,
+    login: (managedHomePath: string) => Promise<void>
   ): Promise<CodexRateLimitAccountsState> {
     const accountId = randomUUID()
     const managedHome = await this.dependencies.managedHomes.create(accountId, target)
@@ -116,8 +115,8 @@ export class CodexAccountRegistration {
 
   async reauthenticate(
     accountId: string,
-    options?: CodexAccountReauthenticateOptions,
-    login: (managedHomePath: string) => Promise<void> = this.dependencies.login
+    options: CodexAccountReauthenticateOptions | undefined,
+    login: (managedHomePath: string) => Promise<void>
   ): Promise<CodexRateLimitAccountsState> {
     const account = this.dependencies.selection.requireAccount(accountId)
     const managedHomePath =
@@ -134,12 +133,10 @@ export class CodexAccountRegistration {
       undefined,
       account.id
     )
-    await this.loginThroughStagingHome(managedHomePath, account.id, login)
-    const identity = await this.dependencies.readIdentityFromHome(managedHomePath, account.id)
+    const loginFields = await this.loginThroughStagingHome(managedHomePath, account.id, login)
 
     const settings = this.dependencies.store.getSettings()
-    const now = Date.now()
-    const loginFields = codexLoginFields(identity, now)
+    const now = loginFields.lastAuthenticatedAt
     const updatedAccounts = settings.codexManagedAccounts.map((entry) =>
       entry.id === accountId
         ? { ...entry, ...loginFields, updatedAt: now, awaitingCredential: undefined }
@@ -189,7 +186,7 @@ export class CodexAccountRegistration {
     managedHomePath: string,
     accountId: string,
     login: (managedHomePath: string) => Promise<void>
-  ): Promise<void> {
+  ) {
     const stagingHomePath = join(managedHomePath, REAUTH_STAGING_DIR_NAME)
     removeStagingHome(stagingHomePath)
     mkdirSync(stagingHomePath, { recursive: true })
@@ -203,7 +200,7 @@ export class CodexAccountRegistration {
     }
     try {
       await login(stagingHomePath)
-      await replaceCodexAuth(managedHomePath, () =>
+      return await replaceCodexAuth(managedHomePath, () =>
         this.dependencies.managedHomes.importAuthFromHome(
           stagingHomePath,
           managedHomePath,

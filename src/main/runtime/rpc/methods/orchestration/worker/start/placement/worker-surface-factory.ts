@@ -7,6 +7,8 @@ import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { cloudWorkerOf } from '../../../../../../orchestration/workers/cloud/cloud-worker'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
 import type { AgentLaunchModeReceipt } from '#shared/agent-launch/contracts/agent-launch-intent'
+import { worksAwayFromComputersGitHub } from '../../../../../../../bots/github/worker-without-github'
+import { cannotKeepGitHubApart } from '../../../../../../orchestration/workers/launch/worker-without-github-mark'
 import { withoutBotLaunchChoicesOffHost } from '../worker-bot-launch-defaults'
 import type { CoordinatorChatPermission } from '../worker-chat-permission'
 import type { WorkerStartInput } from '../worker-start-input'
@@ -40,6 +42,36 @@ type WorkerSurfaceFactoryArgs = {
   effects: WorkerEffect[]
 }
 
+function recordSurfaceStage(args: WorkerSurfaceFactoryArgs, worktreeId: string): void {
+  args.db.workerStages.recordWorkerStage({
+    dispatchId: args.dispatchId,
+    stage: 'terminal_creating',
+    worktreeId,
+    effects: args.effects
+  })
+}
+
+export async function createWorkerChat(
+  args: WorkerSurfaceFactoryArgs,
+  worktreeId: string,
+  agent: string
+) {
+  recordSurfaceStage(args, worktreeId)
+  const dispatch = args.db.dispatches.getDispatchContextById(args.dispatchId)
+  return createStructuredWorkerSessionForWorktree({
+    runtime: args.runtime,
+    worktreeId,
+    agent,
+    cloudAgent: cloudWorkerOf(args.db, args.dispatchId)?.agent,
+    dispatchId: args.dispatchId,
+    parentPermission: args.parentPermission,
+    accountChoice: args.accountChoice ?? args.inheritedAccountChoice,
+    ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
+    effects: args.effects,
+    person: workerTabPerson(args.runtime.parts.bots.records.list(), dispatch, worktreeId)
+  })
+}
+
 /** Create worker-specific background chat/redrive/mailbox or worker-task terminal without moving the sidebar. */
 export function workerSurfaceFactory(
   args: WorkerSurfaceFactoryArgs,
@@ -49,30 +81,9 @@ export function workerSurfaceFactory(
   startupPrompt: string | undefined,
   onStartupPromptCarry: ((carried: boolean) => void) | undefined
 ): AgentLaunchSurfaceFactory {
-  const recordSurfaceStage = (worktreeId: string): void => {
-    args.db.workerStages.recordWorkerStage({
-      dispatchId: args.dispatchId,
-      stage: 'terminal_creating',
-      worktreeId,
-      effects: args.effects
-    })
-  }
   return {
     createStructuredSession: async ({ worktreeId }) => {
-      recordSurfaceStage(worktreeId)
-      const dispatch = args.db.dispatches.getDispatchContextById(args.dispatchId)
-      const session = await createStructuredWorkerSessionForWorktree({
-        runtime: args.runtime,
-        worktreeId,
-        agent,
-        cloudAgent: cloudWorkerOf(args.db, args.dispatchId)?.agent,
-        dispatchId: args.dispatchId,
-        parentPermission: args.parentPermission,
-        accountChoice: args.accountChoice ?? args.inheritedAccountChoice,
-        ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
-        effects: args.effects,
-        person: workerTabPerson(args.runtime.parts.bots.records.list(), dispatch, worktreeId)
-      })
+      const session = await createWorkerChat(args, worktreeId, agent)
       onStructuredSession(session)
       return {
         sessionId: session.identity.sessionId,
@@ -84,7 +95,10 @@ export function workerSurfaceFactory(
       if (cloudWorkerOf(args.db, args.dispatchId)) {
         throw new Error("This cloud worker's chat could not be created here.")
       }
-      recordSurfaceStage(worktreeId)
+      if (await worksAwayFromComputersGitHub(args.runtime.parts, args.db, args.dispatchId)) {
+        throw cannotKeepGitHubApart(agent)
+      }
+      recordSurfaceStage(args, worktreeId)
       const dispatch = args.db.dispatches.getDispatchContextById(args.dispatchId)
       if (args.mode.mode === 'structured') {
         args.launch = await withoutBotLaunchChoicesOffHost({

@@ -17,8 +17,9 @@ import {
 } from '../inventory/host-chat-program-acquisition'
 import { agentChoicePending } from '../inventory/host-chat-program'
 import { isTuiAgentEnabled } from '#shared/agent-launch/catalog/tui-agent-selection'
-import type { LaunchSource } from '#shared/telemetry/schemas/telemetry-property-schemas'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import type { LaunchSource } from '#shared/telemetry/schemas/telemetry-property-schemas'
 import {
   adoptAgentSessionLaunchVerdict,
   planAgentSessionLaunch
@@ -29,7 +30,6 @@ import type { NativeChatLaunchPromptDelivery } from '@/lib/agent-session/launch/
 import { translate } from '@/i18n/i18n'
 import { resolveWorktreeDisplayName } from '@/lib/workspace/display/worktree-default-display-name'
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
-import { workspaceNavigationToastAction } from '@/lib/workspace/activation/workspace-navigation-toast-action'
 import { nameHandoffContinuation } from './handoff-continued-on'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -44,8 +44,17 @@ import type { AgentSessionContinuationRequest } from '#shared/agent-session/conv
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 
+type AgentSessionContinuationDeliveredNotice = {
+  agent: string
+  agentLabel: string
+  workspaceId: string
+  workspaceName: string
+  executionHostId?: ExecutionHostId
+}
+
 type LaunchAgentSessionContinuationArgs = {
-  agent: TuiAgent
+  agent: string
+  agentLabel?: string
   prompt: string
   worktreeId: string
   /** The paired server a floating session opens on. */
@@ -62,6 +71,7 @@ type LaunchAgentSessionContinuationArgs = {
   agentArgs?: string | null
   replacedSessionId?: string
   cancelUsageLimitContinue?: AgentSessionContinuationRequest['cancelUsageLimitContinue']
+  onPromptDeliveredNotice?: (notice: AgentSessionContinuationDeliveredNotice) => void
 }
 
 /** Detected agents, then those that open as a chat on the workspace's host without their CLI. */
@@ -83,15 +93,19 @@ export function detectAgentSessionContinuationAgents(
 }
 
 async function ensureAgentAvailable(
-  agent: TuiAgent,
+  agent: string,
+  label: string,
   worktreeId: string,
   route: AgentLaunchRoute,
   signal?: AbortSignal,
   workspaceExecutionHostId?: ExecutionHostId
 ): Promise<boolean> {
+  // Custom ACP/CLI agents are configured by the host, not detected in the built-in catalog.
+  if (!isTuiAgent(agent)) {
+    return true
+  }
   const state = useAppStore.getState()
   const workspace = agentTabLaunchWorkspace({ worktreeId, workspaceExecutionHostId })
-  const label = getAgentLabel(agent)
   // The dialog's rule: a paired server's own disabled list, this computer's until it states one.
   const host = readAgentLaunchPreferencesForWorkspace(state, workspace)
   const prefs = isInheritedAgentLaunchPreferences(host) ? state.settings : host
@@ -141,7 +155,7 @@ async function ensureAgentAvailable(
 }
 
 function resolveContinuationPromptDelivery(
-  agent: TuiAgent,
+  agent: string,
   route: AgentLaunchRoute
 ): NativeChatLaunchPromptDelivery {
   // An automatic Enter can accept Claude's TUI startup warning and exit it (#21912); native chat has no such screen.
@@ -150,6 +164,7 @@ function resolveContinuationPromptDelivery(
 
 export async function launchAgentSessionContinuation({
   agent,
+  agentLabel,
   prompt,
   worktreeId,
   workspaceExecutionHostId,
@@ -163,9 +178,10 @@ export async function launchAgentSessionContinuation({
   chatSessionOptions,
   agentArgs,
   replacedSessionId,
-  cancelUsageLimitContinue
+  cancelUsageLimitContinue,
+  onPromptDeliveredNotice
 }: LaunchAgentSessionContinuationArgs): Promise<false | { sessionId: string | null }> {
-  const label = getAgentLabel(agent)
+  const label = agentLabel?.trim() || getAgentLabel(agent)
   // Blind PTY writes do not prove prompt delivery; claiming success can hide a lost handoff (#22479).
   let deliveryUnconfirmed = false
   const delivery = {
@@ -189,22 +205,13 @@ export async function launchAgentSessionContinuation({
         notifyDeliveryUnconfirmed(label, prompt)
         return
       }
-      toast.success(
-        translate(
-          'components.agentSessionContinuation.sent',
-          'Session context sent to {{agent}} in a new session.',
-          { agent: label }
-        ),
-        {
-          description: workspaceName,
-          duration: Infinity,
-          dismissible: true,
-          action: workspaceNavigationToastAction({
-            workspaceId: worktreeId,
-            executionHostId
-          })
-        }
-      )
+      onPromptDeliveredNotice?.({
+        agent,
+        agentLabel: label,
+        workspaceId: worktreeId,
+        workspaceName: workspaceName ?? '',
+        executionHostId
+      })
     }
   }
   const request = {
@@ -229,6 +236,7 @@ export async function launchAgentSessionContinuation({
   if (
     !(await ensureAgentAvailable(
       agent,
+      label,
       worktreeId,
       plan.route,
       signal,

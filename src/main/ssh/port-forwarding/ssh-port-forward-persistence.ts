@@ -7,6 +7,7 @@ import {
   recordForwardFailure,
   recordForwardStarted
 } from './ssh-port-forward-unrestored'
+import { assertNoLocalServerShadowed } from './local-server-shadow-check'
 import { forwardKey, nextSavedPortForwards, type ForwardMapping } from './saved-port-forward-list'
 import { addForwardOnFreeLocalPort, isAdbLocalPort } from './forward-local-port-choice'
 import { savedForwardLocalPorts } from '../../ports/paired-forwards/paired-port-forward-saved'
@@ -63,6 +64,10 @@ export async function restorePortForwards(targetId: string): Promise<void> {
       return
     }
     try {
+      const fromAdbRange = isAdbLocalPort(saved.localPort)
+      if (!fromAdbRange) {
+        await assertNoLocalServerShadowed(saved.localPort)
+      }
       const add = (localPort: number) =>
         portForwardManager!.addForward(
           targetId,
@@ -72,7 +77,7 @@ export async function restorePortForwards(targetId: string): Promise<void> {
           saved.remotePort,
           saved.label
         )
-      const entry = isAdbLocalPort(saved.localPort)
+      const entry = fromAdbRange
         ? await addForwardOnFreeLocalPort({
             remotePort: saved.remotePort,
             preferredLocalPort: saved.localPort,

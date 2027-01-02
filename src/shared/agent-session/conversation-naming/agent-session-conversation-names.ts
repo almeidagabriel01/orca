@@ -91,6 +91,7 @@ function readNamingNote(value: unknown): AgentSessionConversationName | null {
   const agent = 'agent' in value ? value.agent : undefined
   const movedTo =
     'movedTo' in value ? AgentSessionMovedToSchema.safeParse(value.movedTo).data : undefined
+  const moveState = 'moveState' in value ? value.moveState : undefined
   const movedFrom = 'movedFrom' in value ? value.movedFrom : undefined
   return {
     sessionId: value.sessionId,
@@ -98,6 +99,7 @@ function readNamingNote(value: unknown): AgentSessionConversationName | null {
     ...(namingError ? { namingError } : {}),
     ...(typeof agent === 'string' && agent && agent.length <= 64 ? { agent } : {}),
     ...(movedTo ? { movedTo } : {}),
+    ...(moveState === 'locked' || moveState === 'moved' ? { moveState } : {}),
     ...(typeof movedFrom === 'string' && movedFrom ? { movedFrom } : {}),
     // Provenance only from a frame that also says whether the chat is a fork.
     ...(forkedFrom !== undefined
@@ -107,7 +109,8 @@ function readNamingNote(value: unknown): AgentSessionConversationName | null {
             ? { conversationNameSource: 'user' as const }
             : {}),
           ...(continuedTo ? { continuedTo } : {}),
-          ...('unused' in value && value.unused === true ? { unused: true as const } : {})
+          ...('unused' in value && value.unused === true ? { unused: true as const } : {}),
+          ...('noPrompt' in value && value.noPrompt === true ? { noPrompt: true as const } : {})
         }
       : {})
   }
@@ -126,8 +129,10 @@ function sameNamingNote(
     a.agent === b.agent &&
     a.movedTo?.state === b.movedTo?.state &&
     a.movedTo?.sessionId === b.movedTo?.sessionId &&
+    a.moveState === b.moveState &&
     a.movedFrom === b.movedFrom &&
     a.unused === b.unused &&
+    a.noPrompt === b.noPrompt &&
     'forkedFrom' in a === 'forkedFrom' in b &&
     agentSessionForkNamingEqual(a.forkedFrom, b.forkedFrom) &&
     agentSessionContinuedToEqual(a.continuedTo, b.continuedTo)

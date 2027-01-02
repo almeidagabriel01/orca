@@ -71,7 +71,7 @@ export type NewWorkspaceComposerCardProps = {
   contentClassName?: string
   composerRef?: React.RefObject<HTMLDivElement | null>
   nameInputRef?: React.RefObject<HTMLInputElement | null>
-  quickAgent: TuiAgent | null
+  quickAgent: string | null
   agentSurfaceRows?: AgentComboboxSurfaceRows
   disabledTuiAgents?: readonly TuiAgent[]
   /** The Default the picker marks, from the same preferences that preselect the agent. */
@@ -80,7 +80,7 @@ export type NewWorkspaceComposerCardProps = {
   agentPickerDraft?: AgentPickerDraft
   agentSetupDisabled?: boolean
   onQuickAgentChange: (
-    agent: TuiAgent | null,
+    agent: string | null,
     surface?: AgentComboboxSurfaceRows['surface'],
     draft?: AgentPickerDraft,
     entry?: AgentPickerEntry
@@ -94,7 +94,7 @@ export type NewWorkspaceComposerCardProps = {
   projectOptions?: NewWorkspaceProjectOption[]
   selectedProjectId?: string | null
   selectedRepoIsGit: boolean
-  onRepoChange: (value: string) => void
+  onRepoChange: (value: string, hostId?: ExecutionHostId) => void
   onProjectChange: (value: string) => void
   projectHostSetupOptions?: ProjectHostSetupOption[]
   selectedProjectHostSetupId?: string | null
@@ -145,6 +145,7 @@ export type NewWorkspaceComposerCardProps = {
   onOpenJiraSettings?: () => void
   smartNameSelection: SmartWorkspaceNameSelection | null
   onClearSmartNameSelection: () => void
+  githubNumberChoice?: SmartWorkspaceNameFieldProps['githubNumberChoice']
   reuseEligibleBranch?: string | null
   canReuseSelectedBranch: boolean
   reuseSelectedBranch: boolean
@@ -197,6 +198,6 @@ export type NewWorkspaceComposerCardProps = {
   onAddProjectOverride?: () => void
   onAddProjectEntryRequest?: (request: AddRepoDialogEntryRequest) => void
   onNestedDialogOpenChange?: (open: boolean) => void
-  onManageProjects?: (repoId: string | null) => void
+  onManageProjects?: (repoId: string | null, hostId?: ExecutionHostId) => void
   onManageHosts?: () => void
 }

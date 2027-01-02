@@ -2,15 +2,38 @@ import React, { useCallback, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { recomputeOn } from '@/lib/recompute-on'
+import { useHostStructuredAgentsVersion } from '@/runtime/native-chat/agent-catalogs/use-host-structured-agent'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import type { ChatAgentMemory } from '#shared/diagnostics/process-stats-types'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId
+} from '#shared/execution-host/execution-host'
 import { resourceChatName } from './resource-chat-name'
 import { MetricPair, RESOURCE_ROW_CLS, ResourceRowLead } from './resource-usage-metrics'
 import { isResourceSessionActivationKey } from '../session-actions/resource-session-navigation'
-import { parseExecutionHostId } from '#shared/execution-host/execution-host'
 import { ProcessTreeToggle, SessionProcessTreeView } from './resource-usage-session-processes'
+
+/** Resolves the execution host that owns a Resource Usage chat row (paired, unplaced paired, or local). */
+export function resourceChatExecutionHostId(
+  runtimeHostId: string | undefined,
+  worktreeId: string,
+  unplaced?: true
+): string {
+  if (runtimeHostId) {
+    return runtimeHostId
+  }
+  if (unplaced) {
+    const separator = worktreeId.indexOf('|')
+    const prefix = separator > 0 ? worktreeId.slice(0, separator) : ''
+    if (parseExecutionHostId(prefix)?.kind === 'runtime') {
+      return prefix
+    }
+  }
+  return LOCAL_EXECUTION_HOST_ID
+}
 
 /** A workspace's chat rows; samples share each workspace's chat array, so unrelated updates skip them. */
 export const ChatRows = React.memo(function ChatRows({
@@ -37,7 +60,8 @@ export const ChatRows = React.memo(function ChatRows({
     [onOpenChat, worktreeId, runtimeHostId]
   )
   const open = unplaced ? undefined : openChat
-  const host = parseExecutionHostId(runtimeHostId)
+  const executionHostId = resourceChatExecutionHostId(runtimeHostId, worktreeId, unplaced)
+  const host = parseExecutionHostId(executionHostId)
   const environmentId = host?.kind === 'runtime' ? host.environmentId : undefined
   return (
     <>
@@ -45,6 +69,7 @@ export const ChatRows = React.memo(function ChatRows({
         <ChatRow
           key={chat.agentSessionId}
           chat={chat}
+          executionHostId={executionHostId}
           level={level}
           onOpen={open}
           environmentId={environmentId}
@@ -58,12 +83,14 @@ export const ChatRows = React.memo(function ChatRows({
 /** A chat agent and the processes running under it; it stops from the chat, so the row has no kill action. */
 const ChatRow = React.memo(function ChatRow({
   chat,
+  executionHostId,
   level,
   onOpen,
   environmentId,
   workspacePath
 }: {
   chat: ChatAgentMemory
+  executionHostId: string
   level: number
   /** Absent when this window can't reach the chat's workspace, so the row is read-only. */
   onOpen?: (agentSessionId: string) => void
@@ -73,9 +100,12 @@ const ChatRow = React.memo(function ChatRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
-  const agent = isTuiAgent(chat.agent) ? chat.agent : null
+  const agentsVersion = useHostStructuredAgentsVersion()
   const open = onOpen ? (): void => onOpen(chat.agentSessionId) : undefined
-  const name = resourceChatName(chat)
+  const name = recomputeOn([agentsVersion], () => resourceChatName(chat, executionHostId))
+  const agentLabel = recomputeOn([agentsVersion], () =>
+    structuredAgentLabel(chat.agent, executionHostId)
+  )
   return (
     <>
       <Tooltip>
@@ -96,7 +126,10 @@ const ChatRow = React.memo(function ChatRow({
                 : undefined
             }
           >
-            <ResourceRowLead level={level} icon={<AgentIcon agent={agent} size={12} />}>
+            <ResourceRowLead
+              level={level}
+              icon={<AgentIcon agent={chat.agent} executionHostId={executionHostId} size={12} />}
+            >
               <ProcessTreeToggle expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
               <span className="min-w-0 flex-1 truncate">{name}</span>
             </ResourceRowLead>
@@ -110,7 +143,7 @@ const ChatRow = React.memo(function ChatRow({
             {t(
               'resourceManager.chatRow.tooltip',
               '{{agent}} chat, including the processes running under it',
-              { agent: structuredAgentLabel(chat.agent) }
+              { agent: agentLabel }
             )}
           </div>
         </TooltipContent>

@@ -3,8 +3,10 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
   notifyAiVaultSessionNoContinuationContext,
+  notifyAiVaultSessionPreparationFailure,
   resolveAiVaultSessionLaunchTargetOrNotify
 } from '@/lib/agent-session/resume/history/ai-vault-session-launch-feedback'
+import { historySessionInCurrentFolder } from '@/lib/agent-session/resume/history/confirm-old-folder-resume'
 import { loadHostPreparedAiVaultContinuation } from './ai-vault-session-continuation'
 import { resolveAiVaultTargetWorkspacePath } from '@/lib/agent-session/resume/history/ai-vault-session-launch-target'
 import { aiVaultResumeSessionForWorkspace } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
@@ -14,6 +16,13 @@ import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 import type { Worktree } from '#shared/worktree/types'
 import type { AiVaultSessionResumeTargetState } from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
+
+const prepareContinuation = async (
+  target: Parameters<typeof loadHostPreparedAiVaultContinuation>[0]
+): Promise<AgentSessionContinuationRequest | null> =>
+  isHostPreparedAiVaultHandoff(target.session)
+    ? loadHostPreparedAiVaultContinuation(target)
+    : prepareAiVaultSessionContinuation(target)
 
 /** Hand Off: the continuation dialog's request and the action that opens it. */
 export function useAiVaultSessionContinuationActions({
@@ -72,22 +81,30 @@ export function useAiVaultSessionContinuationActions({
       }
       const attempt = {}
       continuationAttempt.current = attempt
-      if (row.recordedOnOtherMachine || !isHostPreparedAiVaultHandoff(session)) {
+      if (row.recordedOnOtherMachine) {
         setContinuation({ request: prepareAiVaultSessionContinuation(target), environmentKey })
         return
       }
       setContinuation({ request: null, environmentKey })
-      void loadHostPreparedAiVaultContinuation(target).then((request) => {
-        if (continuationAttempt.current !== attempt) {
-          return
-        }
-        if (request) {
-          setContinuation({ request, environmentKey })
-          return
-        }
-        setContinuation(null)
-        notifyAiVaultSessionNoContinuationContext()
-      })
+      void historySessionInCurrentFolder(session)
+        .then((current) => prepareContinuation({ ...target, session: current }))
+        .then((request) => {
+          if (continuationAttempt.current !== attempt) {
+            return
+          }
+          if (request) {
+            setContinuation({ request, environmentKey })
+            return
+          }
+          setContinuation(null)
+          notifyAiVaultSessionNoContinuationContext()
+        })
+        .catch((error: unknown) => {
+          if (continuationAttempt.current === attempt) {
+            setContinuation(null)
+            notifyAiVaultSessionPreparationFailure(error, session.agent)
+          }
+        })
     },
     [activeWorktree?.id, activeWorktreeId, targetState]
   )

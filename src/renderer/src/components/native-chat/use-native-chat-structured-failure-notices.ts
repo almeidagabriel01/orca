@@ -11,11 +11,13 @@ export function useNativeChatStructuredFailureNotices({
   controller,
   agentLabel,
   activeAgent,
+  executionHostId,
   hasReturnedQueuedMessage
 }: {
   controller: StructuredController
   agentLabel: string
   activeAgent: string
+  executionHostId: string
   hasReturnedQueuedMessage: boolean
 }) {
   const needsFailureFacts =
@@ -31,7 +33,8 @@ export function useNativeChatStructuredFailureNotices({
   const deliveryNotices = useStructuredAgentSessionDeliveryNotices({
     ...controller,
     startFailures,
-    agentName: agentLabel
+    agentName: agentLabel,
+    executionHostId
   })
   return { startFailures, deliveryNotices }
 }

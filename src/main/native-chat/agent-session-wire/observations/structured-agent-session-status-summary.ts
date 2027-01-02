@@ -41,6 +41,7 @@ export function structuredAgentSessionStatusSummary({
   state,
   stopping,
   compacting,
+  retrying,
   replyItemEvents,
   starting,
   usageLimitContinue,
@@ -69,6 +70,7 @@ export function structuredAgentSessionStatusSummary({
   runningPermissionMode?: string
   stopping: boolean
   compacting?: boolean
+  retrying?: AgentSessionStatusSummary['retrying']
   replyItemEvents?: readonly string[]
   childWork: Pick<AgentSessionStatusSummary, 'children' | 'backgroundTasks'>
   namingFailure: StructuredChatNamingFailure | undefined
@@ -101,7 +103,8 @@ export function structuredAgentSessionStatusSummary({
     sessionId,
     ...(usageLimitContinue ? { usageLimitContinue } : {}),
     workspaceId: session.params.location.workspaceId,
-    agent: session.params.provider,
+    agent: record ? record.provider : session.params.provider,
+    ...(record ? { providerSwitchedAtFence: record.providerSwitchedAtFence ?? 0 } : {}),
     ...(session.child || starting
       ? {
           hostExecutionOwned: true as const,
@@ -134,6 +137,7 @@ export function structuredAgentSessionStatusSummary({
     ...(compacting && session.child && projected.status === 'working'
       ? { compacting: true as const }
       : {}),
+    ...(retrying && session.child && projected.status === 'working' ? { retrying } : {}),
     ...(replyItemEvents?.length ? { replyItemEvents } : {}),
     ...(record?.rewind?.phase === 'prepared' || record?.rewind?.phase === 'provider-succeeded'
       ? { rewindBlockedReason: 'outcome-unknown' as const }
@@ -195,6 +199,7 @@ type StructuredSummaryNaming = Pick<
   | 'movedTo'
   | 'movedFrom'
   | 'unused'
+  | 'noPrompt'
 >
 
 /** The record's name, its provenance, and the failure to replace it only while that is still the
@@ -220,22 +225,29 @@ export function structuredSummaryConversationNaming(
     ...(record.movedFrom ? { movedFrom: record.movedFrom.sessionId } : {}),
     ...(record.conversationNameSource === 'user' ? { conversationNameSource: 'user' as const } : {})
   }
+  const hasActivity = Boolean(
+    record.lastTurn ||
+    record.providerContextBoundary ||
+    record.rewind ||
+    record.providerHandleChain?.length
+  )
+  const noPrompt = hasActivity ? {} : { noPrompt: true as const }
+  const namingError =
+    failure && failure.forName === (name ?? '')
+      ? {
+          namingError: {
+            message: failure.message,
+            failedAt: failure.failedAt,
+            ...(failure.messageCode ? { messageCode: failure.messageCode } : {})
+          }
+        }
+      : {}
   if (!name) {
     return record.lastTurn || record.providerContextBoundary || record.rewind
-      ? provenance
-      : { ...provenance, unused: true }
+      ? { ...provenance, ...noPrompt, ...namingError }
+      : { ...provenance, unused: true, ...noPrompt, ...namingError }
   }
-  return failure?.forName === name
-    ? {
-        conversationName: name,
-        ...provenance,
-        namingError: {
-          message: failure.message,
-          failedAt: failure.failedAt,
-          ...(failure.messageCode ? { messageCode: failure.messageCode } : {})
-        }
-      }
-    : { conversationName: name, ...provenance }
+  return { conversationName: name, ...provenance, ...noPrompt, ...namingError }
 }
 
 export function renamedStructuredStatusSummary(
@@ -247,6 +259,13 @@ export function renamedStructuredStatusSummary(
   sessionId: string
 ): AgentSessionStatusSummary | null {
   const record = deps.getConversation(sessionId)
+  if (
+    record &&
+    (previous.agent !== record.provider ||
+      (previous.providerSwitchedAtFence ?? 0) !== (record.providerSwitchedAtFence ?? 0))
+  ) {
+    return null
+  }
   const {
     conversationName: _name,
     namingError: _error,
@@ -255,6 +274,7 @@ export function renamedStructuredStatusSummary(
     continuedTo: _continuedTo,
     movedTo: _movedTo,
     unused: _unused,
+    noPrompt: _noPrompt,
     sleptAt: _sleptAt,
     model: prevModel,
     effort: prevEffort,
@@ -316,6 +336,7 @@ export function releasedStructuredStatusSummary(
   delete retained.startingMcpServers
   delete retained.stopping
   delete retained.compacting
+  delete retained.retrying
   delete retained.restartResume
   delete retained.usageLimitSwitch
   delete retained.reportedModel

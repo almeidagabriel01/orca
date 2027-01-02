@@ -64,7 +64,7 @@ export function restartActionRows(
     store: { getRecord: (sessionId: string) => AgentSessionRecord | null }
     workerDispatchesSettled?: (record: AgentSessionRecord) => boolean
     ephemeralSession?: (sessionId: string) => boolean
-    chatPaused?: (sessionId: string) => boolean
+    chatPaused?: (sessionId: string) => boolean | 'leaving'
   },
   audience: StructuredAgentSessionRestartAudience | undefined,
   sessionIds: readonly string[] | undefined,

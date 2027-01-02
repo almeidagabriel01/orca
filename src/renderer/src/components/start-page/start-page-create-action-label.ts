@@ -1,10 +1,9 @@
 import type { Translate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
-import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 
 export function createActionLabel(
   createsWorkspace: boolean,
-  agent: TuiAgent | null,
+  agent: string | null,
   hasTask: boolean,
   t: Translate
 ): string {

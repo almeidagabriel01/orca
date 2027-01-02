@@ -12,7 +12,7 @@ import {
   getUsageWindowSections,
   hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
-import { getUsageRosterRowState } from './usage-roster-row-state'
+import { getUsageRosterRowState, needsKeychainPermission } from './usage-roster-row-state'
 import { usageAfterReset } from '../../../../../shared/agent-usage/display/usage-after-reset'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '#shared/status-bar/status-bar-usage-accounts'
@@ -198,6 +198,23 @@ export function UsageRosterPanel({
           {groupRule}
           <DropdownMenuItem
             onSelect={() => onSignIn(p.provider)}
+            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
+          >
+            {rowNode}
+          </DropdownMenuItem>
+        </div>
+      )
+    }
+    if (actionsAvailable && onRefreshProvider && !hasAnyWindow && needsKeychainPermission(raw.p)) {
+      return (
+        <div key={key} data-usage-roster-row={key}>
+          {groupRule}
+          <DropdownMenuItem
+            aria-describedby={noteId}
+            onSelect={(event) => {
+              event.preventDefault()
+              onRefreshProvider(p.provider)
+            }}
             className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
           >
             {rowNode}

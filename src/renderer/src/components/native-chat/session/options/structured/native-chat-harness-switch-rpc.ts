@@ -1,3 +1,5 @@
+import { translate } from '@/i18n/i18n'
+import { agentSessionWriteFailureText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import {
   agentSessionRefusalFailure,
   agentSessionThrownFailure,
@@ -132,4 +134,24 @@ export function sendableTargetSelection(
     ...(picked.permissionMode ? { permissionMode: picked.permissionMode } : {}),
     ...(picked.accountChoice ? { accountChoice: picked.accountChoice } : {})
   }
+}
+
+export function switchFailureText(clearing: boolean, failure?: AgentSessionWriteFailure): string {
+  if (clearing) {
+    return failure?.kind === 'unconfirmed'
+      ? translate(
+          'components.native-chat.harnessSwitch.clearUnconfirmed',
+          "Orca couldn't confirm the pending agent switch was cleared. Check the chat."
+        )
+      : translate(
+          'components.native-chat.harnessSwitch.clearFailed',
+          "The pending agent switch wasn't cleared."
+        )
+  }
+  return failure
+    ? agentSessionWriteFailureText(failure, 'option')
+    : translate(
+        'components.native-chat.harnessSwitch.saveFailed',
+        "Couldn't save the agent switch. Try again."
+      )
 }

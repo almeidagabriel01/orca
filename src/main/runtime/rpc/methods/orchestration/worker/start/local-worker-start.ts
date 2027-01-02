@@ -5,7 +5,10 @@ import {
   cannotKeepGitHubApartInCloud,
   keepsGitHubApart
 } from '../../../../../orchestration/workers/launch/worker-without-github-mark'
-import { startsAwayFromComputersGitHub } from '../../../../../../bots/github/worker-without-github'
+import {
+  startsAwayFromComputersGitHub,
+  startsWithoutGitHub
+} from '../../../../../../bots/github/worker-without-github'
 import { createLocalWorkerStartDispatch } from './local-worker-start-dispatch'
 import { resolveLocalWorkerStartLaunch } from './launch/worker-opencode-model-preflight'
 import { resolveDispatchCallerWorktreeId } from '../../orchestration-caller-workspace'
@@ -392,7 +395,9 @@ async function admitAwayFromComputersGitHub(
   if (!continuesItsChat && !params.terminal && !inCloud && keepsGitHubApart(mode, agent)) {
     return false
   }
-  const isAway = await startsAwayFromComputersGitHub(runtime, params.from, {
+  // An outside GitHub sign-in covers this computer, not the person's cloud account.
+  const isKeptAway = inCloud ? startsWithoutGitHub : startsAwayFromComputersGitHub
+  const isAway = await isKeptAway(runtime, params.from, {
     orchestrationCaller: callerSession
   })
   if (isAway && inCloud) {

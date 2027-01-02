@@ -73,7 +73,7 @@ export async function worksAwayFromComputersGitHub(
   return bot !== undefined && (await gitHub.isNeverItsPerson(bot))
 }
 
-async function startsWithoutGitHub(
+export async function startsWithoutGitHub(
   runtime: OrcaRuntimeService,
   from: string | undefined,
   { orchestrationCaller }: Caller

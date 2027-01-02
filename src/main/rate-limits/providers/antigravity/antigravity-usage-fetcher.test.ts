@@ -205,13 +205,6 @@ describe('parseAntigravityUsageEnvelope disabled 5h buckets', () => {
       }))
     ).toEqual([
       {
-        id: 'gemini-weekly',
-        name: 'Gemini Models · Weekly',
-        usedPercent: 100,
-        windowMinutes: 10_080,
-        resetsAt: geminiReset
-      },
-      {
         id: 'gemini-5h',
         name: 'Gemini Models · Five Hour',
         usedPercent: 100,
@@ -219,17 +212,24 @@ describe('parseAntigravityUsageEnvelope disabled 5h buckets', () => {
         resetsAt: geminiReset
       },
       {
-        id: '3p-weekly',
-        name: 'Claude and GPT models · Weekly',
+        id: 'gemini-weekly',
+        name: 'Gemini Models · Weekly',
         usedPercent: 100,
         windowMinutes: 10_080,
-        resetsAt: thirdPartyReset
+        resetsAt: geminiReset
       },
       {
         id: '3p-5h',
         name: 'Claude and GPT models · Five Hour',
         usedPercent: 100,
         windowMinutes: 300,
+        resetsAt: thirdPartyReset
+      },
+      {
+        id: '3p-weekly',
+        name: 'Claude and GPT models · Weekly',
+        usedPercent: 100,
+        windowMinutes: 10_080,
         resetsAt: thirdPartyReset
       }
     ])
@@ -245,10 +245,10 @@ describe('parseAntigravityUsageEnvelope disabled 5h buckets', () => {
       geminiReset
     )
     expect(afterReset.buckets?.map(({ id, usedPercent }) => ({ id, usedPercent }))).toEqual([
-      { id: 'gemini-weekly', usedPercent: 0 },
       { id: 'gemini-5h', usedPercent: 0 },
-      { id: '3p-weekly', usedPercent: 0 },
-      { id: '3p-5h', usedPercent: 0 }
+      { id: 'gemini-weekly', usedPercent: 0 },
+      { id: '3p-5h', usedPercent: 0 },
+      { id: '3p-weekly', usedPercent: 0 }
     ])
     expect(afterReset.session?.usedPercent).toBe(0)
     expect(afterReset.weekly?.usedPercent).toBe(0)
